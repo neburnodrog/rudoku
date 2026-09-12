@@ -27,6 +27,12 @@ _Avoid_: tier in UI copy, level
 
 **Detector.** The engine unit for one technique: it finds the pattern on a board and reports the technique, cause cells, candidates, and eliminations. Hints and grading both run the detector ladder.
 
+**Ladder.** The ordered list of detectors, walked tier by tier. It returns the first detection it finds, so a player always meets the cheapest technique that explains the board. Hints and grading both call it, and it is the only engine entry point a caller needs.
+_Avoid_: chain, pipeline
+
+**Detection.** What a detector returns when it finds its technique on a board: the technique and tier, the houses to glow, the cause cells and their candidates, the placements, the eliminations, and the pattern geometry. One shape for all 21 techniques.
+_Avoid_: hit, match, result
+
 **Lesson.** The teaching unit for one technique: an explanation, at least one worked example, and practice puzzles. The candidate notation lesson is the one exception: an explainer with neither.
 _Avoid_: tutorial, course
 
