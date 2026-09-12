@@ -1,0 +1,503 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Ticket 06 (hint experience) of the sudoku-learning-journey map.
+     Three variants of the teaching-hint experience on the Workbench board (ticket 04 winner),
+     switchable via ?variant=a|b|c, the bottom pill, or [ and ] keys.
+     Six real technique examples mined from the classic Wikipedia puzzle, cycled with the top strip or , and . keys. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hint Workbench</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<style>
+  :root{
+    --ground:#F6F7F9; --surface:#FFFFFF; --ink:#20232B; --ink-soft:#6A7080;
+    --line:#C9CDD6; --line-strong:#20232B;
+    --accent:#0E7268; --accent-soft:#DDEBE8;
+    --same:#F5D989; --peer:#EEF1F4; --conflict:#B3423A; --conflict-soft:#F6E3E1;
+  }
+  *{box-sizing:border-box; margin:0}
+  html,body{height:100%}
+  body{
+    background:var(--ground); color:var(--ink);
+    font-family:"Instrument Sans",system-ui,-apple-system,sans-serif;
+    font-variant-numeric:tabular-nums;
+    touch-action:manipulation;
+    padding:64px 16px 130px;
+  }
+  button{font:inherit; color:inherit; background:none; border:none; cursor:pointer}
+  button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+  /* ---------- board ---------- */
+  .stage{display:flex; gap:24px; justify-content:center; align-items:flex-start; flex-wrap:wrap; max-width:960px; margin:0 auto}
+  .board-wrap{position:relative; width:min(92vw,500px); margin:0 auto}
+  .board{
+    display:grid; grid-template-columns:repeat(9,1fr);
+    width:100%; aspect-ratio:1;
+    background:var(--surface); border:2px solid var(--line-strong);
+    -webkit-user-select:none; user-select:none;
+  }
+  .cell{
+    position:relative; display:flex; align-items:center; justify-content:center;
+    border-right:1px solid var(--line); border-bottom:1px solid var(--line);
+    font-size:clamp(17px,4vw,26px); font-weight:500;
+    background:var(--surface); padding:0;
+    transition:background .25s, opacity .25s;
+  }
+  .cell.b-right{border-right:2px solid var(--line-strong)}
+  .cell.b-bottom{border-bottom:2px solid var(--line-strong)}
+  .cell:nth-child(9n){border-right:none}
+  .cell.given{font-weight:700}
+  .cell.entered{color:var(--accent)}
+  .cell.peer{background:var(--peer)}
+  .cell.sel{background:var(--accent-soft); box-shadow:inset 0 0 0 2px var(--accent)}
+  .cands{
+    position:absolute; inset:2px; display:grid;
+    grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr);
+    font-size:clamp(8px,1.5vw,11px); font-weight:500; color:var(--ink-soft); line-height:1;
+  }
+  .cands span{display:flex; align-items:center; justify-content:center; border-radius:50%}
+
+  /* hint highlight roles */
+  .cell.glow{background:#FBF3DA}
+  .cell.def{background:var(--accent-soft); box-shadow:inset 0 0 0 2px var(--accent)}
+  .cell.pivot{box-shadow:inset 0 0 0 3px var(--accent)}
+  .cell.target{background:var(--conflict-soft)}
+  .cands span.act{background:var(--accent); color:#fff; font-weight:700}
+  .cands span.elim{background:var(--conflict-soft); color:var(--conflict); font-weight:700; text-decoration:line-through}
+  .cell.dim{opacity:.25}
+  svg.overlay{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
+  svg.overlay line{stroke:var(--accent); stroke-width:3; stroke-linecap:round; stroke-dasharray:2 7}
+  svg.overlay rect{stroke:var(--accent); stroke-width:3; fill:none; stroke-dasharray:2 7}
+
+  /* ---------- workbench panel ---------- */
+  .panel{width:min(92vw,300px); display:flex; flex-direction:column; gap:14px}
+  .modeswitch{display:flex; background:#E7EAEF; border-radius:10px; padding:3px}
+  .modeswitch button{flex:1; padding:8px 0; border-radius:8px; font-weight:600; color:var(--ink-soft)}
+  .modeswitch button.on{background:var(--surface); color:var(--ink); box-shadow:0 1px 2px rgba(32,35,43,.12)}
+  .digits{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+  .digits button{
+    background:var(--surface); border:1px solid var(--line); border-radius:10px;
+    padding:10px 0 6px; font-size:22px; font-weight:600; color:var(--accent);
+    display:flex; flex-direction:column; align-items:center; gap:1px;
+  }
+  .digits small{font-size:11px; font-weight:500; color:var(--ink-soft)}
+  .erase{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 0; font-weight:600; color:var(--ink-soft); width:100%}
+
+  /* ---------- hint UI shared ---------- */
+  .hintbtn{
+    background:var(--accent); color:#fff; border-radius:10px; padding:12px 18px;
+    font-weight:600; width:100%; display:flex; justify-content:center; gap:8px; align-items:center;
+  }
+  .hintbtn:disabled{background:var(--line); cursor:default}
+  .hintbtn .bulb{font-weight:700}
+  .card{
+    background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 16px;
+    display:flex; flex-direction:column; gap:8px; box-shadow:0 2px 10px rgba(32,35,43,.06);
+  }
+  .card .eyebrow{font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft)}
+  .card .tech{font-size:17px; font-weight:700}
+  .card .tier{display:inline-block; font-size:11px; font-weight:600; color:var(--accent); background:var(--accent-soft); border-radius:99px; padding:2px 9px}
+  .card p{font-size:14px; line-height:1.5; color:var(--ink)}
+  .card .move{font-size:14px; font-weight:600; color:var(--accent)}
+  .applybtn{background:var(--accent); color:#fff; border-radius:9px; padding:10px 0; font-weight:600; width:100%}
+  .ghostbtn{border:1px solid var(--line); border-radius:9px; padding:10px 0; font-weight:600; color:var(--ink-soft); width:100%}
+  .usage{font-size:12px; color:var(--ink-soft); text-align:center}
+  .done{font-size:14px; font-weight:600; color:var(--accent); text-align:center; padding:6px 0}
+
+  /* variant B: spotlight card + stepper */
+  .b-head{display:flex; justify-content:space-between; align-items:center; width:min(92vw,500px); margin:0 auto 10px}
+  .b-head h2{font-size:15px; font-weight:600; color:var(--ink-soft)}
+  .b-hintbtn{background:var(--accent); color:#fff; border-radius:99px; padding:9px 18px; font-weight:600}
+  .b-card{width:min(92vw,500px); margin:14px auto 0}
+  .stepper{display:flex; gap:6px; align-items:center}
+  .stepper .dot{width:8px; height:8px; border-radius:50%; background:var(--line)}
+  .stepper .dot.on{background:var(--accent)}
+  .stepper .lbl{font-size:11px; color:var(--ink-soft); margin-left:6px}
+  .b-nav{display:flex; gap:10px}
+  .b-nav button{flex:1}
+
+  /* variant C: banner + drawer + tokens */
+  .c-top{display:flex; justify-content:space-between; align-items:center; width:min(92vw,500px); margin:0 auto 10px}
+  .tokens{display:flex; gap:5px}
+  .tokens .tk{width:10px; height:10px; border-radius:50%; background:var(--accent)}
+  .tokens .tk.spent{background:var(--line)}
+  .banner{
+    width:min(92vw,500px); margin:12px auto 0; text-align:center;
+    background:var(--surface); border:1px solid var(--line); border-radius:99px;
+    padding:9px 16px; font-size:14px; font-weight:600;
+  }
+  .drawer{
+    position:fixed; left:0; right:0; bottom:0; z-index:40;
+    background:var(--surface); border-top:2px solid var(--line-strong);
+    border-radius:18px 18px 0 0; padding:18px 20px 26px;
+    max-width:560px; margin:0 auto; box-shadow:0 -8px 30px rgba(32,35,43,.18);
+    transform:translateY(105%); transition:transform .3s;
+  }
+  .drawer.open{transform:none}
+  .drawer .grip{width:44px; height:4px; border-radius:2px; background:var(--line); margin:0 auto 14px}
+  @media (prefers-reduced-motion:reduce){ .drawer{transition:none} .cell{transition:none} }
+
+  /* ---------- prototype chrome ---------- */
+  .chrome{
+    position:fixed; z-index:50; left:50%; transform:translateX(-50%);
+    background:var(--ink); color:#fff; border-radius:99px;
+    display:flex; align-items:center; gap:4px; padding:5px 8px;
+    box-shadow:0 4px 16px rgba(32,35,43,.35); font-size:13px;
+  }
+  .chrome button{color:#fff; font-size:15px; padding:4px 10px; border-radius:99px}
+  .chrome button:hover{background:rgba(255,255,255,.15)}
+  .chrome .label{min-width:150px; text-align:center; font-weight:600}
+  #examplebar{top:12px}
+  #variantbar{bottom:14px}
+  .keyhint{font-size:10px; opacity:.55; padding-right:6px}
+</style>
+</head>
+<body>
+
+<div class="chrome" id="examplebar">
+  <button id="exPrev" aria-label="Previous example">&#8249;</button>
+  <div class="label" id="exLabel"></div>
+  <button id="exNext" aria-label="Next example">&#8250;</button>
+  <span class="keyhint">, .</span>
+</div>
+
+<div id="app"></div>
+
+<div class="chrome" id="variantbar">
+  <button id="vPrev" aria-label="Previous variant">&#8249;</button>
+  <div class="label" id="vLabel"></div>
+  <button id="vNext" aria-label="Next variant">&#8250;</button>
+  <span class="keyhint">[ ]</span>
+</div>
+
+<script>
+// ---------- data: six real technique instances from the classic Wikipedia puzzle ----------
+const GIVENS = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+const SNAPS = [{"g":"530070000600195000098000060800060003400803001700020006060000280000419005000080079","c":",,124,26,,2468,1489,1249,248,,247,247,,,,3478,234,2478,12,,,23,34,24,13457,,247,,125,1259,579,,147,4579,2459,,,25,2569,,5,,579,259,,,15,1359,59,,14,4589,459,,139,,134579,357,35,7,,,4,23,278,237,,,,36,3,,123,1245,12345,2356,,26,1346,,","h":{"tech":"naked-single","cell":40,"digit":5}},{"g":"530070000600195000098000060800060003400803001700020006060000280000419005000080079","c":",,124,26,,2468,1489,1249,248,,247,247,,,,3478,234,2478,12,,,23,34,24,13457,,247,,125,1259,579,,147,4579,2459,,,25,2569,,5,,579,259,,,15,1359,59,,14,4589,459,,139,,134579,357,35,7,,,4,23,278,237,,,,36,3,,123,1245,12345,2356,,26,1346,,","h":{"tech":"hidden-single","cell":24,"digit":5,"house":2}},{"g":"530070000600195000098000060800060003420853001700020006060000280000419005000080079","c":",,124,26,,2468,1489,1249,248,,47,247,,,,3478,234,2478,12,,,23,34,24,13457,,247,,15,159,79,,147,4579,2459,,,,69,,,,79,9,,,15,1359,9,,14,4589,459,,139,,134579,357,3,7,,,4,23,78,237,,,,36,3,,123,145,12345,2356,,26,1346,,","h":{"tech":"naked-pair","cells":[28,46],"digits":[1,5],"house":10,"elims":[{"cell":73,"digit":1},{"cell":73,"digit":5}]}},{"g":"530070000600195000098000060800060003400803001700020006060000280000419005000080079","c":",,124,26,,2468,1489,1249,248,,247,247,,,,3478,234,2478,12,,,23,34,24,13457,,247,,125,1259,579,,147,4579,2459,,,25,2569,,5,,579,259,,,15,1359,59,,14,4589,459,,139,,134579,357,35,7,,,4,23,278,237,,,,36,3,,123,1245,12345,2356,,26,1346,,","h":{"tech":"pointing","cells":[10,11],"digit":7,"box":18,"line":1,"elims":[{"cell":15,"digit":7},{"cell":17,"digit":7}]}},{"g":"530070000600195000098000060800060003400803001700020006060000280000419005000080079","c":",,124,26,,2468,1489,1249,248,,247,247,,,,3478,234,2478,12,,,23,34,24,13457,,247,,125,1259,579,,147,4579,2459,,,25,2569,,5,,579,259,,,15,1359,59,,14,4589,459,,139,,134579,357,35,7,,,4,23,278,237,,,,36,3,,123,1245,12345,2356,,26,1346,,","h":{"tech":"x-wing","digit":6,"corners":[3,5,75,77],"rows":[0,8],"cols":[3,5],"base":"cols","elims":[{"cell":78,"digit":6}]}},{"g":"530070000600195000098000060800060003400803001700020006060000280000419005000080079","c":",,124,26,,2468,1489,1249,248,,247,247,,,,3478,234,2478,12,,,23,34,24,13457,,247,,125,1259,579,,147,4579,2459,,,25,2569,,5,,579,259,,,15,1359,59,,14,4589,459,,139,,134579,357,35,7,,,4,23,278,237,,,,36,3,,123,1245,12345,2356,,26,1346,,","h":{"tech":"xy-wing","pivot":21,"pincers":[23,22],"x":2,"y":3,"z":4,"elims":[{"cell":5,"digit":4},{"cell":24,"digit":4},{"cell":26,"digit":4}]}}];
+
+const rc = i => [Math.floor(i/9), i%9];
+const idx = (r,c) => r*9+c;
+const name = i => { const [r,c] = rc(i); return "R"+(r+1)+"C"+(c+1); };
+const rowCells = r => Array.from({length:9},(_,c)=>idx(r,c));
+const colCells = c => Array.from({length:9},(_,r)=>idx(r,c));
+const boxCells = b => { const br=Math.floor(b/3)*3, bc=(b%3)*3, out=[];
+  for(let dr=0;dr<3;dr++)for(let dc=0;dc<3;dc++)out.push(idx(br+dr,bc+dc)); return out; };
+
+// staged copy + highlight spec per technique
+const COPY = {
+  "naked-single": h => ({
+    tech:"Naked single", tier:"Tier 1 · Singles",
+    nudge:"One cell has just a single candidate left.",
+    locate:"Look in the centre box.",
+    explain:"R5C5 can see 1, 2, 3, 4, 6, 7, 8 and 9 among its row, column and box. Only 5 remains, so R5C5 must be 5.",
+    move:"Place 5 in "+name(h.cell)+".",
+    glow: boxCells(4), def:[h.cell],
+    act:[{cell:h.cell, digit:h.digit}], elims:[], place:{cell:h.cell, digit:h.digit}
+  }),
+  "hidden-single": h => ({
+    tech:"Hidden single", tier:"Tier 1 · Singles",
+    nudge:"A row can fit one of its digits in only one cell.",
+    locate:"Look along row 3.",
+    explain:"Row 3 still needs a 5, and every open cell in it except R3C7 can see a 5 already placed. So the row's 5 must land in R3C7.",
+    move:"Place 5 in "+name(h.cell)+".",
+    glow: rowCells(2), def:[h.cell],
+    act:[{cell:h.cell, digit:h.digit}], elims:[], place:{cell:h.cell, digit:h.digit}
+  }),
+  "naked-pair": h => ({
+    tech:"Naked pair", tier:"Tier 2 · Subsets",
+    nudge:"Two cells in one column lock each other in.",
+    locate:"Look down column 2.",
+    explain:"R4C2 and R6C2 both hold exactly 1 and 5. Between them they claim both digits, so no other cell in column 2 may take 1 or 5. R9C2 loses both pencil marks.",
+    move:"Erase 1 and 5 from R9C2.",
+    glow: colCells(1), def:h.cells,
+    act: h.cells.flatMap(c => h.digits.map(d => ({cell:c, digit:d}))),
+    elims: h.elims
+  }),
+  "pointing": h => ({
+    tech:"Pointing pair", tier:"Tier 2 · Locked candidates",
+    nudge:"A box pins one of its digits to a single row.",
+    locate:"Look at the top-left box.",
+    explain:"Every 7 candidate in the top-left box sits in row 2, so wherever the box's 7 lands it occupies row 2. That means 7 cannot appear in row 2 outside the box: R2C7 and R2C9 lose their 7s.",
+    move:"Erase 7 from R2C7 and R2C9.",
+    glow: [...new Set([...boxCells(0), ...rowCells(1)])], def:h.cells,
+    act: h.cells.map(c => ({cell:c, digit:h.digit})),
+    elims: h.elims
+  }),
+  "x-wing": h => ({
+    tech:"X-Wing", tier:"Tier 3 · Fish",
+    nudge:"One digit forms a rectangle across two columns.",
+    locate:"Follow digit 6 down columns 4 and 6.",
+    explain:"In columns 4 and 6, digit 6 fits only in rows 1 and 9: four corners of a rectangle. The two 6s take opposite corners either way, and both ways put a 6 in row 1 and row 9. So no other cell in those rows can be 6, and R9C7 loses its 6.",
+    move:"Erase 6 from R9C7.",
+    glow: [...new Set([...colCells(3), ...colCells(5)])], def:h.corners,
+    act: h.corners.map(c => ({cell:c, digit:h.digit})),
+    elims: h.elims,
+    overlay: {type:"rect", corners:h.corners}
+  }),
+  "xy-wing": h => ({
+    tech:"XY-Wing", tier:"Tier 3 · Wings",
+    nudge:"Three two-candidate cells gang up on a digit.",
+    locate:"Start from the pivot cell R3C4.",
+    explain:"The pivot R3C4 holds 2 and 3. If it is 2, then R3C6 must be 4. If it is 3, then R3C5 must be 4. Either way one pincer becomes a 4, so any cell that sees both pincers can never be 4: R1C6, R3C7 and R3C9 lose their 4s.",
+    move:"Erase 4 from R1C6, R3C7 and R3C9.",
+    glow: [...new Set([h.pivot, ...h.pincers])], def:h.pincers, pivot:h.pivot,
+    act: [{cell:h.pivot, digit:h.x},{cell:h.pivot, digit:h.y},
+          {cell:h.pincers[0], digit:h.z},{cell:h.pincers[1], digit:h.z}],
+    elims: h.elims,
+    overlay: {type:"lines", from:h.pivot, to:h.pincers}
+  }),
+};
+
+const EXAMPLES = SNAPS.map(s => ({ ...s, spec: COPY[s.h.tech](s.h) }));
+const VARIANTS = [
+  {key:"a", label:"A (Coach panel)"},
+  {key:"b", label:"B (Spotlight)"},
+  {key:"c", label:"C (Whisper ladder)"},
+];
+
+// ---------- state ----------
+const params = new URLSearchParams(location.search);
+let variant = ["a","b","c"].includes(params.get("variant")) ? params.get("variant") : "a";
+let exIdx = 0;
+let stage = 0;          // 0 none, 1 nudge, 2 locate, 3 show, 4 full
+let applied = false;
+let hintsUsed = 0;      // variant A counter
+let tokens = 3;         // variant C economy
+let cTokenSpent = false;
+let sel = -1;
+let localGrid = null, localCands = null;
+
+function loadExample(){
+  const ex = EXAMPLES[exIdx];
+  localGrid = ex.g.split("").map(Number);
+  localCands = ex.c.split(",").map(s => s.split("").map(Number));
+  stage = 0; applied = false; sel = -1; cTokenSpent = false;
+}
+
+function maxStage(){ return variant === "c" ? 3 : 4; }
+
+function bump(){
+  if (stage >= maxStage()) return;
+  if (variant === "c" && stage === 2 && !cTokenSpent && tokens === 0) return;
+  stage++;
+  if (variant === "a" && stage === 1) hintsUsed++;
+  if (variant === "c" && stage === 3 && !cTokenSpent) { tokens--; cTokenSpent = true; }
+}
+
+function applyMove(){
+  const s = EXAMPLES[exIdx].spec;
+  if (s.place) {
+    localGrid[s.place.cell] = s.place.digit;
+    localCands[s.place.cell] = [];
+    const [r,c] = rc(s.place.cell);
+    for (let i = 0; i < 81; i++) {
+      const [ri,ci] = rc(i);
+      const sameBox = Math.floor(ri/3) === Math.floor(r/3) && Math.floor(ci/3) === Math.floor(c/3);
+      if (ri === r || ci === c || sameBox) localCands[i] = localCands[i].filter(d => d !== s.place.digit);
+    }
+  }
+  for (const e of s.elims) localCands[e.cell] = localCands[e.cell].filter(d => d !== e.digit);
+  applied = true; stage = 0;
+}
+
+// ---------- rendering ----------
+const app = document.getElementById("app");
+
+function boardHTML(opts){
+  const ex = EXAMPLES[exIdx], s = ex.spec;
+  const glowAt = opts.glowAt || 2, workAt = opts.workAt || 3;
+  const showGlow  = stage >= glowAt && !applied;
+  const showWork  = stage >= workAt && !applied;
+  const dim = opts.dim && stage >= glowAt && !applied;
+  const relevant = new Set([...(s.glow||[]), ...(s.def||[]), ...(s.elims||[]).map(e=>e.cell), s.pivot].filter(x=>x!==undefined));
+  let cells = "";
+  for (let i = 0; i < 81; i++) {
+    const [r,c] = rc(i);
+    const v = localGrid[i];
+    const given = GIVENS[i] !== "0";
+    const cls = ["cell"];
+    if (c === 2 || c === 5) cls.push("b-right");
+    if (r === 2 || r === 5) cls.push("b-bottom");
+    if (v) cls.push(given ? "given" : "entered");
+    if (sel === i) cls.push("sel");
+    if (sel >= 0 && sel !== i) {
+      const [sr,sc] = rc(sel);
+      const sameBox = Math.floor(sr/3) === Math.floor(r/3) && Math.floor(sc/3) === Math.floor(c/3);
+      if ((sr === r || sc === c || sameBox) && stage === 0) cls.push("peer");
+    }
+    if (showGlow && s.glow && s.glow.includes(i)) cls.push("glow");
+    if (showWork) {
+      if (s.def && s.def.includes(i)) cls.push("def");
+      if (s.pivot === i) cls.push("def","pivot");
+      if (s.elims && s.elims.some(e => e.cell === i)) cls.push("target");
+    }
+    if (dim && !relevant.has(i)) cls.push("dim");
+    let inner = "";
+    if (v) inner = v;
+    else if (localCands[i].length) {
+      const act  = new Set(showWork ? (s.act||[]).filter(a=>a.cell===i).map(a=>a.digit) : []);
+      const elim = new Set(showWork ? (s.elims||[]).filter(e=>e.cell===i).map(e=>e.digit) : []);
+      inner = '<span class="cands">' + [1,2,3,4,5,6,7,8,9].map(d => {
+        if (!localCands[i].includes(d)) return "<span></span>";
+        const k = act.has(d) ? ' class="act"' : elim.has(d) ? ' class="elim"' : "";
+        return "<span"+k+">"+d+"</span>";
+      }).join("") + "</span>";
+    }
+    cells += '<button class="'+cls.join(" ")+'" data-i="'+i+'">'+inner+"</button>";
+  }
+  let overlay = "";
+  if (showWork && s.overlay) {
+    const ctr = i => { const [r,c] = rc(i); return [(c+0.5)*100, (r+0.5)*100]; };
+    if (s.overlay.type === "lines") {
+      const [px,py] = ctr(s.overlay.from);
+      overlay = '<svg class="overlay" viewBox="0 0 900 900">' +
+        s.overlay.to.map(t => { const [x,y] = ctr(t);
+          return '<line x1="'+px+'" y1="'+py+'" x2="'+x+'" y2="'+y+'"/>'; }).join("") + "</svg>";
+    } else if (s.overlay.type === "rect") {
+      const pts = s.overlay.corners.map(ctr);
+      const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]);
+      overlay = '<svg class="overlay" viewBox="0 0 900 900"><rect x="'+Math.min(...xs)+'" y="'+Math.min(...ys)+
+        '" width="'+(Math.max(...xs)-Math.min(...xs))+'" height="'+(Math.max(...ys)-Math.min(...ys))+'" rx="8"/></svg>';
+    }
+  }
+  return '<div class="board-wrap"><div class="board">'+cells+"</div>"+overlay+"</div>";
+}
+
+function cardBody(full){
+  const s = EXAMPLES[exIdx].spec;
+  let h = "";
+  if (stage >= 2) h += '<div class="tech">'+s.tech+' <span class="tier">'+s.tier+"</span></div>";
+  if (stage === 1) h += "<p>"+s.nudge+"</p>";
+  if (stage === 2) h += "<p>"+s.locate+"</p>";
+  if (stage === 3 && !full) h += "<p>The highlighted cells carry the pattern. Teal marks define it, red marks fall.</p>";
+  if (stage >= (full ? 3 : 4)) h += "<p>"+s.explain+'</p><div class="move">'+s.move+"</div>";
+  return h;
+}
+
+const STAGE_NAMES = ["","Nudge","Technique","Show cells","Full explanation"];
+
+function variantA(){
+  const s = EXAMPLES[exIdx].spec;
+  const digitCounts = {};
+  for (let d = 1; d <= 9; d++) digitCounts[d] = 9 - localGrid.filter(v => v === d).length;
+  const pad = [1,2,3,4,5,6,7,8,9].map(d =>
+    "<button>"+d+"<small>"+digitCounts[d]+" left</small></button>").join("");
+  let hint = "";
+  if (applied) hint = '<div class="done">Hint applied &#10003;</div>';
+  else if (stage === 0) hint = "";
+  else {
+    hint = '<div class="card"><div class="eyebrow">Hint · step '+stage+" of 4</div>"+cardBody(false);
+    if (stage === 4) hint += '<button class="applybtn" id="apply">Apply this move</button>'+
+      '<button class="ghostbtn" id="dismiss">Dismiss, I’ll do it myself</button>';
+    hint += "</div>";
+  }
+  const btnLabel = applied ? "Hint" : stage === 0 ? "Hint" : stage < 4 ? "Tell me more" : "Hint";
+  return '<div class="stage">'+boardHTML({dim:false})+
+    '<div class="panel">'+
+      '<div class="modeswitch"><button class="on">Digit</button><button>Pencil</button></div>'+
+      '<div class="digits">'+pad+"</div>"+
+      '<button class="erase">Erase</button>'+
+      '<button class="hintbtn" id="hint" '+(stage===4?"disabled":"")+'><span class="bulb">?</span>'+btnLabel+"</button>"+
+      hint+
+      '<div class="usage">'+hintsUsed+" hint"+(hintsUsed===1?"":"s")+" used · unlimited</div>"+
+    "</div></div>";
+}
+
+function variantB(){
+  let card = "";
+  if (applied) card = '<div class="card b-card"><div class="done">Pattern resolved. Your move.</div></div>';
+  else if (stage > 0) {
+    const dots = [1,2,3,4].map(n => '<span class="dot'+(n<=stage?" on":"")+'"></span>').join("");
+    card = '<div class="card b-card">'+
+      '<div class="stepper">'+dots+'<span class="lbl">'+STAGE_NAMES[stage]+"</span></div>"+
+      cardBody(false)+
+      '<div class="b-nav">'+
+        '<button class="ghostbtn" id="back" '+(stage===1?"disabled":"")+">Back</button>"+
+        (stage < 4
+          ? '<button class="applybtn" id="hint">Reveal more</button>'
+          : '<button class="applybtn" id="dismiss">Got it, I’ll make the move</button>')+
+      "</div></div>";
+  }
+  return '<div><div class="b-head"><h2>Free play · Tough</h2>'+
+    '<button class="b-hintbtn" id="'+(stage===0?"hint":"nop")+'">? Hint</button></div>'+
+    boardHTML({dim:true})+card+"</div>";
+}
+
+function variantC(){
+  const s = EXAMPLES[exIdx].spec;
+  const tks = [0,1,2].map(n => '<span class="tk'+(n < 3-tokens ? " spent":"")+'"></span>').join("");
+  let banner = "";
+  if (applied) banner = '<div class="banner" style="color:var(--accent)">Done &#10003;</div>';
+  else if (stage === 2) banner = '<div class="banner">'+s.tech+" — look again, then pull for the full story.</div>";
+  else if (stage === 1) banner = '<div class="banner" style="color:var(--ink-soft)">Somewhere in the warm glow&#8230;</div>';
+  const drawerOpen = stage === 3 && !applied;
+  const drawer = '<div class="drawer'+(drawerOpen?" open":"")+'" id="drawer"><div class="grip"></div>'+
+    '<div class="card" style="border:none; box-shadow:none; padding:0">'+
+    '<div class="eyebrow">Full hint · costs one token</div>'+
+    '<div class="tech">'+s.tech+' <span class="tier">'+s.tier+"</span></div>"+
+    "<p>"+s.explain+'</p><div class="move">'+s.move+"</div>"+
+    '<button class="applybtn" id="apply">Apply and close</button>'+
+    '<button class="ghostbtn" id="close">Close, I’ll do it</button>'+
+    "</div></div>";
+  return '<div><div class="c-top"><div class="tokens">'+tks+"</div>"+
+    '<button class="b-hintbtn" id="hint" '+(stage>=3||(tokens===0&&stage===2&&!cTokenSpent)?"disabled":"")+">? Hint</button></div>"+
+    boardHTML({dim:false, glowAt:1, workAt:2})+banner+drawer+"</div>";
+}
+
+// stage semantics in C: 1 = glow only, 2 = named banner, 3 = drawer.
+function render(){
+  let html;
+  if (variant === "a") html = variantA();
+  else if (variant === "b") html = variantB();
+  else html = variantC();
+  app.innerHTML = html;
+
+  document.getElementById("exLabel").textContent =
+    "Example " + (exIdx+1) + "/" + EXAMPLES.length + ": " + EXAMPLES[exIdx].spec.tech;
+  document.getElementById("vLabel").textContent = VARIANTS.find(v => v.key === variant).label;
+
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on("hint", () => { bump(); render(); });
+  on("apply", () => { applyMove(); render(); });
+  on("back", () => { if (stage > 1) stage--; render(); });
+  on("dismiss", () => { stage = 0; render(); });
+  on("close", () => { stage = 0; render(); });
+  app.querySelectorAll(".cell").forEach(el => el.onclick = () => {
+    sel = Number(el.dataset.i) === sel ? -1 : Number(el.dataset.i); render();
+  });
+}
+
+function setVariant(k){
+  variant = k; stage = 0; applied = false; loadExample();
+  const u = new URL(location); u.searchParams.set("variant", k);
+  history.replaceState(null, "", u);
+  render();
+}
+function cycleVariant(dir){
+  const i = VARIANTS.findIndex(v => v.key === variant);
+  setVariant(VARIANTS[(i + dir + VARIANTS.length) % VARIANTS.length].key);
+}
+function cycleExample(dir){
+  exIdx = (exIdx + dir + EXAMPLES.length) % EXAMPLES.length;
+  loadExample(); render();
+}
+
+document.getElementById("vPrev").onclick = () => cycleVariant(-1);
+document.getElementById("vNext").onclick = () => cycleVariant(1);
+document.getElementById("exPrev").onclick = () => cycleExample(-1);
+document.getElementById("exNext").onclick = () => cycleExample(1);
+document.addEventListener("keydown", e => {
+  if (/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (e.key === "[") cycleVariant(-1);
+  if (e.key === "]") cycleVariant(1);
+  if (e.key === ",") cycleExample(-1);
+  if (e.key === ".") cycleExample(1);
+  if (e.key === "h" || e.key === "H") { bump(); render(); }
+});
+
+loadExample();
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,295 @@
+<!--
+  PROTOTYPE, throwaway. Ticket: .scratch/sudoku-learning-journey/issues/04-board-ui-prototype.md
+  Plan: three structurally different board UIs on one page, switchable via ?variant=a|b|c
+  and the floating pill (click arrows, or [ and ] keys; board owns the arrow keys).
+  a = Quiet (cell-first, minimal), b = Workbench (board + sidebar), c = Painter (digit-first).
+  Single-theme light on purpose: the paper look is part of what is being judged.
+  State is in memory only and resets on variant switch.
+-->
+<title>Sudoku Board Prototype</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<style>
+  :root{
+    --ground:#F6F7F9; --surface:#FFFFFF; --ink:#20232B; --ink-soft:#6A7080;
+    --line:#C9CDD6; --line-strong:#20232B;
+    --accent:#0E7268; --accent-soft:#DDEBE8;
+    --same:#F5D989; --peer:#EEF1F4; --conflict:#B3423A; --conflict-soft:#F6E3E1;
+  }
+  *{box-sizing:border-box; margin:0}
+  html,body{height:100%}
+  body{
+    background:var(--ground); color:var(--ink);
+    font-family:"Instrument Sans",system-ui,-apple-system,sans-serif;
+    font-variant-numeric:tabular-nums;
+    touch-action:manipulation;
+    padding-bottom:120px;
+  }
+  button{font:inherit; color:inherit; background:none; border:none; cursor:pointer}
+  button:focus-visible,.cell:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+  /* ---------- shared board ---------- */
+  .board{
+    display:grid; grid-template-columns:repeat(9,1fr);
+    width:min(92vw, 520px); aspect-ratio:1;
+    background:var(--surface);
+    border:2px solid var(--line-strong);
+    -webkit-user-select:none; user-select:none;
+  }
+  .cell{
+    position:relative; display:flex; align-items:center; justify-content:center;
+    border-right:1px solid var(--line); border-bottom:1px solid var(--line);
+    font-size:clamp(18px,4.2vw,28px); font-weight:500;
+    background:var(--surface); padding:0;
+  }
+  .cell.b-right{border-right:2px solid var(--line-strong)}
+  .cell.b-bottom{border-bottom:2px solid var(--line-strong)}
+  .cell:nth-child(9n){border-right:none}
+  .cell.given{font-weight:700; color:var(--ink)}
+  .cell.entered{color:var(--accent)}
+  .cell.peer{background:var(--peer)}
+  .cell.same{background:var(--same)}
+  .cell.conflict{color:var(--conflict); background:var(--conflict-soft)}
+  .cell.sel{background:var(--accent-soft); box-shadow:inset 0 0 0 2px var(--accent)}
+  .marks{
+    position:absolute; inset:2px; display:grid;
+    grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr);
+    font-size:.38em; font-weight:500; color:var(--ink-soft); line-height:1;
+  }
+  .marks span{display:flex; align-items:center; justify-content:center}
+
+  h1{font-size:15px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft)}
+
+  /* ---------- A: Quiet ---------- */
+  .va{min-height:calc(100vh - 120px); display:flex; flex-direction:column; align-items:center; gap:26px; padding:34px 16px 0}
+  .va .pad{display:flex; flex-wrap:wrap; justify-content:center; gap:8px; max-width:520px}
+  .va .pad button{
+    width:44px; height:52px; border-radius:8px; background:var(--surface);
+    border:1px solid var(--line); font-size:20px; font-weight:600;
+  }
+  .va .pad button.tool{font-size:13px; font-weight:600; width:auto; padding:0 14px; color:var(--ink-soft)}
+  .va .pad button.on{background:var(--accent); border-color:var(--accent); color:#fff}
+  .va .pad button.done{opacity:.25}
+
+  /* ---------- B: Workbench ---------- */
+  .vb{display:grid; grid-template-columns:auto 250px; gap:32px; justify-content:center; align-items:start; padding:30px 16px 0}
+  .vb .panel{display:flex; flex-direction:column; gap:18px; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:18px}
+  .vb .seg{display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--line); border-radius:8px; overflow:hidden}
+  .vb .seg button{padding:10px 0; font-weight:600; font-size:14px; color:var(--ink-soft); background:var(--ground)}
+  .vb .seg button.on{background:var(--accent); color:#fff}
+  .vb .digits{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+  .vb .digits button{
+    position:relative; height:56px; border-radius:8px; border:1px solid var(--line);
+    background:var(--ground); font-size:22px; font-weight:600;
+  }
+  .vb .digits button small{position:absolute; right:6px; bottom:4px; font-size:11px; font-weight:500; color:var(--ink-soft)}
+  .vb .digits button.done{opacity:.3}
+  .vb .erase{padding:11px 0; border:1px solid var(--line); border-radius:8px; font-weight:600; font-size:14px; color:var(--ink-soft); background:var(--ground)}
+  .vb .hint-line{font-size:12.5px; color:var(--ink-soft); line-height:1.45}
+  @media (max-width:820px){ .vb{grid-template-columns:1fr; justify-items:center} .vb .panel{width:min(92vw,520px)} }
+
+  /* ---------- C: Painter ---------- */
+  .vc{display:flex; flex-direction:column; align-items:center; gap:14px; padding:26px 16px 0}
+  .vc .tray{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:64px; z-index:5;
+    display:flex; gap:6px; padding:8px; border-radius:14px;
+    background:var(--surface); border:1px solid var(--line); box-shadow:0 6px 24px rgba(32,35,43,.12);
+  }
+  .vc .tray button{
+    position:relative; width:clamp(30px,8vw,44px); height:52px; border-radius:9px;
+    font-size:20px; font-weight:600; background:var(--ground); border:1px solid var(--line);
+  }
+  .vc .tray button.on{background:var(--accent); border-color:var(--accent); color:#fff}
+  .vc .tray button.done{opacity:.3}
+  .vc .tray button small{position:absolute; right:3px; top:2px; font-size:9px; color:inherit; opacity:.7}
+  .vc .tray button.tool{font-size:12px; font-weight:600; width:auto; padding:0 10px; color:var(--ink-soft)}
+  .vc .tray button.tool.on{color:#fff}
+  .vc .lede{font-size:13px; color:var(--ink-soft)}
+
+  /* ---------- switcher (not part of the design) ---------- */
+  .switcher{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:12px; z-index:10;
+    display:flex; align-items:center; gap:2px;
+    background:var(--ink); color:#fff; border-radius:999px; padding:4px;
+    box-shadow:0 4px 16px rgba(0,0,0,.3); font-size:13px;
+  }
+  .switcher button{color:#fff; width:34px; height:34px; border-radius:999px; font-size:15px}
+  .switcher button:hover{background:rgba(255,255,255,.15)}
+  .switcher .label{padding:0 10px; font-weight:600; white-space:nowrap}
+  .switcher .label small{opacity:.6; font-weight:400; margin-left:6px}
+</style>
+
+<div id="app"></div>
+<div class="switcher" role="group" aria-label="Prototype variant switcher">
+  <button id="prev" aria-label="Previous variant">&#8249;</button>
+  <span class="label" id="vlabel"></span>
+  <button id="next" aria-label="Next variant">&#8250;</button>
+</div>
+
+<script>
+'use strict';
+const PUZZLE='530070000600195000098000060800060003400803001700020006060000280000419005000080079';
+const VARIANTS=[['a','Quiet'],['b','Workbench'],['c','Painter']];
+const app=document.getElementById('app');
+
+let S;
+function reset(){
+  const g=PUZZLE.split('').map(Number);
+  S={vals:[...g], given:g.map(v=>v>0), marks:Array.from({length:81},()=>new Set()),
+     sel:40, mode:'normal', active:1};
+}
+const row=i=>Math.floor(i/9), col=i=>i%9, box=i=>Math.floor(row(i)/3)*3+Math.floor(col(i)/3);
+const peers=i=>{const p=new Set();for(let j=0;j<81;j++){if(j!==i&&(row(j)===row(i)||col(j)===col(i)||box(j)===box(i)))p.add(j)}return p};
+const conflicted=i=>S.vals[i]>0&&[...peers(i)].some(j=>S.vals[j]===S.vals[i]);
+const remaining=d=>9-S.vals.filter(v=>v===d).length;
+
+function place(i,d){
+  if(S.given[i])return;
+  if(S.mode==='pencil'){
+    if(S.vals[i])return;
+    S.marks[i].has(d)?S.marks[i].delete(d):S.marks[i].add(d);
+  }else{
+    if(S.vals[i]===d){S.vals[i]=0}
+    else{S.vals[i]=d; S.marks[i].clear()}
+  }
+}
+function erase(i){ if(!S.given[i]){S.vals[i]=0; S.marks[i].clear()} }
+
+function makeBoard(opts){
+  const b=document.createElement('div'); b.className='board'; b.setAttribute('role','grid'); b.setAttribute('aria-label','Sudoku board');
+  for(let i=0;i<81;i++){
+    const c=document.createElement('button'); c.className='cell';
+    if(col(i)%3===2&&col(i)!==8)c.classList.add('b-right');
+    if(row(i)%3===2&&row(i)!==8)c.classList.add('b-bottom');
+    const v=S.vals[i];
+    if(v){ c.textContent=v; c.classList.add(S.given[i]?'given':'entered'); }
+    else if(S.marks[i].size){
+      const m=document.createElement('div'); m.className='marks';
+      for(let d=1;d<=9;d++){const s=document.createElement('span'); s.textContent=S.marks[i].has(d)?d:''; m.appendChild(s)}
+      c.appendChild(m);
+    }
+    if(opts.peerHighlight&&S.sel!=null&&peers(S.sel).has(i))c.classList.add('peer');
+    if(opts.sameDigit!=null&&v===opts.sameDigit&&opts.sameDigit>0)c.classList.add('same');
+    if(conflicted(i))c.classList.add('conflict');
+    if(S.sel===i&&opts.showSel!==false)c.classList.add('sel');
+    c.addEventListener('click',()=>opts.onCell(i));
+    b.appendChild(c);
+  }
+  return b;
+}
+
+/* ---------- variant A: Quiet ---------- */
+function renderA(){
+  const root=el('div','va');
+  root.appendChild(el('h1','',null,'Sudoku'));
+  root.appendChild(makeBoard({peerHighlight:true, sameDigit:S.sel!=null?S.vals[S.sel]:0,
+    onCell:i=>{S.sel=i; render()}}));
+  const pad=el('div','pad');
+  for(let d=1;d<=9;d++){
+    const btn=el('button', remaining(d)===0?'done':'', ()=>{if(S.sel!=null)place(S.sel,d); render()}, String(d));
+    pad.appendChild(btn);
+  }
+  pad.appendChild(el('button','tool'+(S.mode==='pencil'?' on':''),()=>{S.mode=S.mode==='pencil'?'normal':'pencil';render()},'Pencil'));
+  pad.appendChild(el('button','tool',()=>{if(S.sel!=null)erase(S.sel);render()},'Erase'));
+  root.appendChild(pad);
+  return root;
+}
+
+/* ---------- variant B: Workbench ---------- */
+function renderB(){
+  const root=el('div','vb');
+  root.appendChild(makeBoard({peerHighlight:true, sameDigit:S.sel!=null?S.vals[S.sel]:0,
+    onCell:i=>{S.sel=i; render()}}));
+  const panel=el('div','panel');
+  panel.appendChild(el('h1','',null,'Workbench'));
+  const seg=el('div','seg');
+  seg.appendChild(el('button',S.mode==='normal'?'on':'',()=>{S.mode='normal';render()},'Digit'));
+  seg.appendChild(el('button',S.mode==='pencil'?'on':'',()=>{S.mode='pencil';render()},'Pencil'));
+  panel.appendChild(seg);
+  const dg=el('div','digits');
+  for(let d=1;d<=9;d++){
+    const btn=el('button',remaining(d)===0?'done':'',()=>{if(S.sel!=null)place(S.sel,d);render()},String(d));
+    const s=document.createElement('small'); s.textContent=remaining(d); btn.appendChild(s);
+    dg.appendChild(btn);
+  }
+  panel.appendChild(dg);
+  panel.appendChild(el('button','erase',()=>{if(S.sel!=null)erase(S.sel);render()},'Erase cell'));
+  panel.appendChild(el('div','hint-line',null,'Select a cell, then a digit. Counts show how many of each digit are left to place. Keyboard: arrows move, 1–9 place, Space toggles pencil.'));
+  root.appendChild(panel);
+  return root;
+}
+
+/* ---------- variant C: Painter ---------- */
+function renderC(){
+  const root=el('div','vc');
+  root.appendChild(el('h1','',null,'Painter'));
+  root.appendChild(el('div','lede',null,'Pick a digit below, then tap cells to place it. Tap a cell holding that digit to clear it.'));
+  root.appendChild(makeBoard({peerHighlight:false, sameDigit:S.active, showSel:false,
+    onCell:i=>{S.sel=i; S.vals[i]===S.active&&!S.given[i]&&S.mode==='normal' ? erase(i) : place(i,S.active); render()}}));
+  const tray=el('div','tray');
+  for(let d=1;d<=9;d++){
+    const btn=el('button',(S.active===d?'on ':'')+(remaining(d)===0?'done':''),()=>{S.active=d;render()},String(d));
+    const s=document.createElement('small'); s.textContent=remaining(d); btn.appendChild(s);
+    tray.appendChild(btn);
+  }
+  tray.appendChild(el('button','tool'+(S.mode==='pencil'?' on':''),()=>{S.mode=S.mode==='pencil'?'normal':'pencil';render()},'Pencil'));
+  root.appendChild(tray);
+  return root;
+}
+
+function el(tag,cls,onclick,text){
+  const e=document.createElement(tag);
+  if(cls)e.className=cls;
+  if(onclick)e.addEventListener('click',onclick);
+  if(text!=null)e.textContent=text;
+  return e;
+}
+
+/* ---------- variant plumbing ---------- */
+function currentVariant(){
+  const q=new URLSearchParams(location.search).get('variant');
+  return VARIANTS.some(v=>v[0]===q)?q:'a';
+}
+function setVariant(key){
+  const u=new URL(location); u.searchParams.set('variant',key);
+  history.replaceState(null,'',u); reset(); render();
+}
+function cycle(dir){
+  const idx=VARIANTS.findIndex(v=>v[0]===currentVariant());
+  setVariant(VARIANTS[(idx+dir+VARIANTS.length)%VARIANTS.length][0]);
+}
+function render(){
+  const key=currentVariant();
+  app.replaceChildren({a:renderA,b:renderB,c:renderC}[key]());
+  const [,name]=VARIANTS.find(v=>v[0]===key);
+  document.getElementById('vlabel').innerHTML=`${key.toUpperCase()} <small>${name}</small>`;
+}
+document.getElementById('prev').addEventListener('click',()=>cycle(-1));
+document.getElementById('next').addEventListener('click',()=>cycle(1));
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='[')return cycle(-1);
+  if(e.key===']')return cycle(1);
+  const key=currentVariant();
+  if(e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();
+    const delta={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];
+    if(S.sel==null)S.sel=40;
+    const next=S.sel+delta;
+    if(next>=0&&next<81&&!(e.key==='ArrowLeft'&&col(S.sel)===0)&&!(e.key==='ArrowRight'&&col(S.sel)===8))S.sel=next;
+    return render();
+  }
+  if(e.key>='1'&&e.key<='9'){
+    const d=Number(e.key);
+    if(key==='c'){S.active=d}
+    else if(S.sel!=null)place(S.sel,d);
+    return render();
+  }
+  if(e.key==='Enter'&&key==='c'&&S.sel!=null){place(S.sel,S.active);return render()}
+  if(e.key==='Backspace'||e.key==='Delete'||e.key==='0'||e.key==='x'){
+    if(S.sel!=null)erase(S.sel); return render();
+  }
+  if(e.key===' '||e.key==='p'){e.preventDefault();S.mode=S.mode==='pencil'?'normal':'pencil';return render()}
+});
+
+reset(); render();
+</script>
