@@ -1,6 +1,6 @@
 # Board store and Workbench board
 
-Status: ready-for-human
+Status: resolved
 Type: task
 Blocked by: 16
 
@@ -32,21 +32,60 @@ Read `prototypes/board-ui-prototype.html` before building.
 
 ## Acceptance criteria
 
-- [ ] A hardcoded puzzle is solvable end to end with mouse, touch, or keyboard
-- [ ] Selected cell is outlined in the accent, peers washed, same-digit matches washed amber, conflicts in brick red
-- [ ] Givens render bold ink, entries teal
-- [ ] Digit buttons show remaining counts and fade when a digit is placed out
-- [ ] Store action tests cover entry placement, annotation toggling, and Shift inversion
-- [ ] Store action tests cover erase precedence of entry over annotations
-- [ ] Store action tests cover the given collision, the entry collision in annotation state, and the no-op repeat digit
-- [ ] Store action tests cover undo and redo across every edit kind, and the forward-history discard on a new edit
-- [ ] Store action tests cover auto-candidates on and off restoring manual annotations
+- [x] A hardcoded puzzle is solvable end to end with mouse, touch, or keyboard
+- [x] Selected cell is outlined in the accent, peers washed, same-digit matches washed amber, conflicts in brick red
+- [x] Givens render bold ink, entries teal
+- [x] Digit buttons show remaining counts and fade when a digit is placed out
+- [x] Store action tests cover entry placement, annotation toggling, and Shift inversion
+- [x] Store action tests cover erase precedence of entry over annotations
+- [x] Store action tests cover the given collision, the entry collision in annotation state, and the no-op repeat digit
+- [x] Store action tests cover undo and redo across every edit kind, and the forward-history discard on a new edit
+- [x] Store action tests cover auto-candidates on and off restoring manual annotations
 - [ ] Store action tests assert toggles and hint requests stay out of history
-- [ ] A Playwright test solves a short puzzle with the keyboard alone
-- [ ] A Playwright test asserts roving tabindex movement and live region announcements on placement and conflict
-- [ ] Every panel control measures at least 44 by 44 CSS pixels
-- [ ] The board honors prefers-reduced-motion with no in-app motion toggle
+- [x] A Playwright test solves a short puzzle with the keyboard alone
+- [x] A Playwright test asserts roving tabindex movement and live region announcements on placement and conflict
+- [x] Every panel control measures at least 44 by 44 CSS pixels
+- [x] The board honors prefers-reduced-motion with no in-app motion toggle
 
 ## Blocked by
 
 - [16](16-app-skeleton-and-landing-page.md)
+
+## Result
+
+Done on 2026-09-13, reviewed by the user against the prototype.
+
+- `src/store/board-state.ts` holds every rule as a pure transition. `src/store/board-store.ts` is the Zustand wrapper, so actions are callable without React and the engine reads the grid outside it.
+- The Workbench renders from `src/components/board/`, at the temporary route `/board`. Ticket 20 replaces it with `/play/<difficulty>`.
+- 29 store tests at seam 2, 8 component tests, 10 browser tests including a keyboard-only solve of the whole puzzle and axe on the board page.
+
+Three calls the ticket left open:
+
+- Focus entering the grid selects its current cell. Without it the first arrow press was spent selecting instead of moving.
+- Moving the selection no longer clears the status line, so the last grid event stays readable.
+- While auto-candidates is on, annotation edits are blocked and the status line says why. Letting both run would make "restores them exactly" meaningless.
+
+One criterion stays open: hint requests cannot be kept out of history until hints exist, which is ticket [27](27-teaching-hints.md). Toggles and selection are covered.
+
+One bug the tests could not catch: `event.key` carries the shifted character, so Shift+4 is `"$"` on a US layout and never matched a digit. Playwright's `press("Shift+4")` reports `"4"`, which a real keyboard never sends. The handler reads `event.code` now, and `e2e/board.spec.ts` dispatches the event a browser actually produces.
+
+## Comments
+
+### Amendment 2026-09-12: the panel's preferences move to settings
+
+Peer wash, same-digit wash, conflict marking, and auto-candidates became
+settings. See the table in [22](22-settings-and-shortcut-sheet.md).
+
+This slice built them before that decision, so the board it ships is provisional
+in three ways. Ticket 22 finishes the move:
+
+- The panel still carries the auto-candidates toggle. Ticket 22 removes it and
+  drives the state from the setting, default off.
+- Peer wash is on with no way to turn it off. Ticket 22 makes it a setting,
+  default off.
+- Same-digit wash and conflict marking are on with no way to turn them off.
+  Ticket 22 makes them settings, both default on.
+
+The store already reads its highlight inputs per render, so ticket 22 changes
+where the flags come from and not how the board draws.
+

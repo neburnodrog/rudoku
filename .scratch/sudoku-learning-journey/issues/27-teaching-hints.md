@@ -52,3 +52,12 @@ Read `prototypes/hint-experience-prototype.html` before building.
 
 - [18](18-board-store-and-workbench.md)
 - [23](23-tier-2-detectors.md)
+
+## Comments
+
+### Amendment 2026-09-12: hints can be turned off
+
+A setting turns teaching hints off, default on. With hints off the panel hides
+the hint control and the H key does nothing. Ticket
+[22](22-settings-and-shortcut-sheet.md) owns the setting; this slice reads it.
+

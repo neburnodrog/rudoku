@@ -31,3 +31,24 @@ The direction:
 - Visual language: cool paper ground, white cells, graphite ink, deep teal accent for entered digits and controls, Instrument Sans with tabular numerals. Givens bold ink, entries teal.
 
 The prototype is direction, not production code. The production board gets rebuilt properly; variants A (Quiet) and C (Painter) are rejected but stay in the linked prototype file as the primary source.
+
+## Comments
+
+### Amendment 2026-09-12: board highlights and auto-candidates become settings
+
+Decided by the user while reviewing the board from ticket 18. This overrides the
+part of the answer above that fixes these as board behavior.
+
+- Peer wash is a setting, default off. The selected cell shows its own accent
+  outline and nothing else washes.
+- Same-digit wash is a setting, default on.
+- Conflict marking is a setting, default on. This is the rule-conflict marking,
+  which is separate from the opt-in mistake feedback that flags a wrong digit.
+- Auto-candidates is a setting, default off. The panel loses its toggle. One
+  global preference decides the state for every puzzle.
+- Teaching hints are a setting that can be turned off. With hints off the panel
+  hides the hint control and the H key does nothing.
+
+Reason: these are player preferences, not per-puzzle choices, so they belong in
+one place a player sets once. Ticket 22 builds them. See the amendment in
+[22-settings-and-shortcut-sheet.md](22-settings-and-shortcut-sheet.md).

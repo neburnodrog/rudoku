@@ -49,13 +49,13 @@ Everything runs in the browser with no accounts. Progress stays on the device. E
 15. As a player, I want to write annotations into a cell, so that I can track which candidates are still possible.
 16. As a player, I want one toggle that switches between placing entries and writing annotations, so that I do not hunt for a mode menu.
 17. As a player, I want to hold Shift to write the other kind of mark for one press, so that I can drop a single annotation without flipping the toggle.
-18. As a player, I want an auto-candidates toggle, so that I can skip the bookkeeping and focus on the deductions.
-19. As a player, I want turning auto-candidates off to give me back my own annotations exactly as they were, so that the toggle is safe to try.
+18. As a player, I want an auto-candidates setting, so that I can skip the bookkeeping and focus on the deductions.
+19. As a player, I want turning auto-candidates off to give me back my own annotations exactly as they were, so that the setting is safe to try.
 20. As a player, I want unlimited undo and redo over every grid edit, so that a misplaced digit costs nothing.
 21. As a player, I want toggles and hint presses to stay out of my undo history, so that undo only walks my actual moves.
 22. As a player, I want digit buttons that show how many of each digit are left, so that I can spot a nearly placed digit without counting.
-23. As a player, I want peers of the selected cell washed and matching digits highlighted, so that I can see a digit's reach without scanning.
-24. As a player, I want conflicts marked in red, so that I can see a contradiction I created.
+23. As a player, I want to choose whether peers of the selected cell are washed and whether matching digits are highlighted, so that the board shows me only the help I asked for.
+24. As a player, I want to choose whether conflicts are marked in red, so that I can see a contradiction I created without the board doing it unasked.
 25. As a player, I want mistake feedback off by default, so that the app does not solve the puzzle by flagging every wrong digit.
 26. As a player who wants a safety net, I want a setting that flags wrong digits immediately, so that I can practice without compounding an error.
 27. As a player, I want a check-board action on demand, so that I can find out whether I am still on track at a moment of my choosing.
@@ -75,6 +75,7 @@ Everything runs in the browser with no accounts. Progress stays on the device. E
 38. As a player, I want the hint to never play the move for me, so that finishing the puzzle stays my work.
 39. As a player, I want the hint to live in the side panel, so that hint text never covers the board.
 40. As a player, I want hints to be unlimited, so that I never ration them out of fear.
+40b. As a player who does not want hints, I want to turn them off, so that the hint control leaves my board.
 41. As a player, I want a hint counter in my completion stats, so that I can watch my hint use drop over time.
 42. As a player, I want the hint to carry the technique name and its tier, so that I can jump from a hint to the lesson that teaches it.
 43. As a player, I want the highlighted cells to stay up after the explanation, so that I can make the move while looking at the pattern.
@@ -197,9 +198,11 @@ The key map is locked by ticket 13 and reproduced in the shortcut sheet. Digits,
 
 ### Board and panel
 
-The Workbench layout wins: board on the left, panel on the right, panel stacking below the board on narrow screens. The panel holds the digit pad with per-digit remaining counts, the annotation toggle, erase, undo, redo, the hint control, and the status line. Placed-out digits fade.
+The Workbench layout wins: board on the left, panel on the right, panel stacking below the board on narrow screens. The panel holds the digit pad with per-digit remaining counts, the annotation toggle, erase, undo, redo, the hint control, and the status line. Placed-out digits fade. The panel carries no preferences: auto-candidates and every highlight live in settings.
 
-Visual language: cool paper ground, white cells, graphite ink, deep teal accent, Instrument Sans with tabular numerals. Givens are bold ink, entries are teal. Selected cell outlined in the accent, peers washed, same-digit matches washed amber, conflicts in brick red.
+Visual language: cool paper ground, white cells, graphite ink, deep teal accent, Instrument Sans with tabular numerals. Givens are bold ink, entries are teal. The selected cell is outlined in the accent, always.
+
+Everything else the board draws about the selection is a setting, amended 2026-09-12 because these are player preferences rather than per-puzzle choices. Peer wash defaults off, same-digit amber wash defaults on, brick-red conflict marking defaults on, auto-candidates defaults off, and teaching hints default on. The settings table lives in ticket 22. Auto-candidates keeps its rule: switching it off restores the player's manual annotations exactly. Only the control moved.
 
 The board is an ARIA grid with 9 rows of gridcells and a roving tabindex on the selected cell. A cell's accessible name carries row, column, value or "empty", given or entry status, annotations, and conflict state. A polite live region announces placements, erasures, conflicts, and hint stage reveals, fed by the same string the status line shows.
 
@@ -209,7 +212,7 @@ Every panel control hits 44 by 44 CSS pixels. Board cells are exempt as a contig
 
 ### Hints
 
-Four stages, one per press of the hint control or the H key: nudge, technique name with a rough locator, highlighted cells, then the full explanation with the concrete move. There is no Apply button at any stage. Hints are unlimited and the counter feeds completion stats. Each hint carries its technique name and tier chip.
+Four stages, one per press of the hint control or the H key: nudge, technique name with a rough locator, highlighted cells, then the full explanation with the concrete move. There is no Apply button at any stage. Hints are unlimited and the counter feeds completion stats. A setting turns hints off entirely, which hides the hint control and makes the H key do nothing. Each hint carries its technique name and tier chip.
 
 Hint anatomy on the board: warm house glow for where to look, teal rings on the defining cells with a heavier ring on a wing's pivot, acting candidates filled teal, eliminated candidates struck through on red, and an SVG overlay for pattern geometry.
 
@@ -283,7 +286,7 @@ Free-play ordering picks at random from the difficulty's pool minus locally solv
 
 ### Progress storage
 
-One versioned localStorage document behind a small storage module. Fields: version, free play solved ids with per-solve stats per difficulty, daily solved dates with stats, lessons solved practice ids with stats, settings, and snapshots.
+One versioned localStorage document behind a small storage module. Fields: version, free play solved ids with per-solve stats per difficulty, daily solved dates with stats, lessons solved practice ids with stats, settings, and snapshots. Settings hold mistake feedback, timer visibility, colorblind mode, peer wash, same-digit wash, conflict marking, auto-candidates, and teaching hints.
 
 Migrations are pure functions stepping version n to n+1, run at load. Unreadable or corrupt data falls back to an empty document and the old blob is kept under a backup key.
 
