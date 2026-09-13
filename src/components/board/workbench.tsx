@@ -1,0 +1,163 @@
+"use client";
+
+import { useCallback, useEffect, useMemo } from "react";
+import { cellAt, cellIndex, peersOf } from "@/engine/board";
+import type { Digit } from "@/engine/types";
+import { conflictingCells, remainingCount } from "@/store/board-state";
+import { useBoardStore } from "@/store/board-store";
+import { BoardGrid } from "./board-grid";
+import type { CellHighlight } from "./board-cell";
+import { Panel } from "./panel";
+
+/**
+ * A shifted digit reports the shifted character as `key`: Shift+4 is "$" on a
+ * US layout. `code` stays Digit4 whatever the modifier and the layout do, so
+ * the digit is read from there and `key` is only the fallback.
+ */
+function digitFromKey(event: KeyboardEvent): Digit | null {
+  const code = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
+  if (code?.[1]) return Number(code[1]) as Digit;
+  if (/^[1-9]$/.test(event.key)) return Number(event.key) as Digit;
+  return null;
+}
+
+function isEraseKey(event: KeyboardEvent): boolean {
+  if (event.key === "Backspace" || event.key === "Delete") return true;
+  return event.code === "Digit0" || event.code === "Numpad0" || event.key === "0";
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return ["BUTTON", "A", "INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+}
+
+export function Workbench({ givens }: { givens: string }) {
+  const state = useBoardStore();
+
+  useEffect(() => {
+    useBoardStore.getState().load(givens);
+  }, [givens]);
+
+  const conflicts = useMemo(() => conflictingCells(state), [state]);
+
+  const peers = useMemo(() => {
+    if (state.selected === null) return new Set<number>();
+    return new Set(peersOf(cellAt(state.selected)).map(cellIndex));
+  }, [state.selected]);
+
+  const selectedDigit =
+    state.selected === null ? null : (state.cells[state.selected]?.entry ?? null);
+
+  const highlightAt = useCallback(
+    (index: number): CellHighlight => ({
+      selected: state.selected === index,
+      focusable: state.selected === null ? index === 0 : state.selected === index,
+      peer: peers.has(index),
+      sameDigit:
+        selectedDigit !== null && state.cells[index]?.entry === selectedDigit,
+      conflict: conflicts.has(index),
+    }),
+    [conflicts, peers, selectedDigit, state.cells, state.selected],
+  );
+
+  // Digits, Space, and the history keys fire anywhere on the page. Arrows stay
+  // on the board, so a player can still leave the grid by keyboard.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const store = useBoardStore.getState();
+      const meta = event.ctrlKey || event.metaKey;
+
+      if (meta && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) store.redo();
+        else store.undo();
+        return;
+      }
+      if (meta && event.key.toLowerCase() === "y") {
+        event.preventDefault();
+        store.redo();
+        return;
+      }
+      if (meta) return;
+
+      const digit = digitFromKey(event);
+      if (digit !== null) {
+        event.preventDefault();
+        store.input(digit, event.shiftKey);
+        return;
+      }
+      if (isEraseKey(event)) {
+        event.preventDefault();
+        store.erase();
+        return;
+      }
+      if (event.key === " " && !isTypingTarget(event.target)) {
+        event.preventDefault();
+        store.toggleAnnotating();
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const onGridEnter = useCallback(() => {
+    const store = useBoardStore.getState();
+    if (store.selected === null) store.select(0);
+  }, []);
+
+  const onGridKeyDown = useCallback((event: React.KeyboardEvent) => {
+    const store = useBoardStore.getState();
+    const toEdge = event.shiftKey;
+    switch (event.key) {
+      case "ArrowUp":
+        store.move({ rows: -1 }, toEdge);
+        break;
+      case "ArrowDown":
+        store.move({ rows: 1 }, toEdge);
+        break;
+      case "ArrowLeft":
+        store.move({ cols: -1 }, toEdge);
+        break;
+      case "ArrowRight":
+        store.move({ cols: 1 }, toEdge);
+        break;
+      case "Home":
+        store.move({ cols: -1 }, true);
+        break;
+      case "End":
+        store.move({ cols: 1 }, true);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  }, []);
+
+  return (
+    <div className="workbench">
+      <BoardGrid
+        cells={state.cells}
+        highlightAt={highlightAt}
+        colorblind={false}
+        onSelect={state.select}
+        onKeyDown={onGridKeyDown}
+        onEnter={onGridEnter}
+      />
+      <Panel
+        remaining={(digit) => remainingCount(state, digit)}
+        annotating={state.annotating}
+        autoCandidates={state.autoCandidates}
+        canUndo={state.historyIndex > 0}
+        canRedo={state.historyIndex < state.history.length}
+        status={state.status}
+        onDigit={(digit, invert) => state.input(digit, invert)}
+        onErase={state.erase}
+        onToggleAnnotating={state.toggleAnnotating}
+        onToggleAutoCandidates={state.toggleAutoCandidates}
+        onUndo={state.undo}
+        onRedo={state.redo}
+      />
+    </div>
+  );
+}

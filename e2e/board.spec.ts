@@ -1,0 +1,145 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const GIVENS =
+  "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+const SOLUTION =
+  "534678912672195348198342567859761423426853791713924856961537284287419635345286179";
+
+/** Tabs into the grid. Exactly one cell carries tabindex 0, so one Tab from the
+ *  document start lands on it. */
+async function focusGrid(page: Page) {
+  await page.goto("/board");
+  await page.locator('[role="grid"]').waitFor();
+  await page.keyboard.press("Tab");
+  await expect(page.locator('[role="gridcell"][tabindex="0"]')).toBeFocused();
+}
+
+test("a player solves the puzzle with the keyboard alone", async ({ page }) => {
+  await focusGrid(page);
+
+  for (let row = 0; row < 9; row += 1) {
+    await page.keyboard.press("Home");
+    for (let col = 0; col < 9; col += 1) {
+      const index = row * 9 + col;
+      if (GIVENS[index] === "0") {
+        await page.keyboard.press(SOLUTION[index] as string);
+      }
+      if (col < 8) await page.keyboard.press("ArrowRight");
+    }
+    if (row < 8) await page.keyboard.press("ArrowDown");
+  }
+
+  await expect(page.getByRole("status")).toHaveText("Puzzle solved.");
+});
+
+test("the roving tabindex follows the arrow keys", async ({ page }) => {
+  await focusGrid(page);
+
+  await expect(page.locator('[role="gridcell"][tabindex="0"]')).toHaveAttribute(
+    "aria-label",
+    /^Row 1, column 1,/,
+  );
+
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('[role="gridcell"][tabindex="0"]')).toHaveAttribute(
+    "aria-label",
+    /^Row 1, column 2,/,
+  );
+  await expect(page.locator('[role="gridcell"][tabindex="0"]')).toBeFocused();
+
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('[role="gridcell"][tabindex="0"]')).toHaveAttribute(
+    "aria-label",
+    /^Row 2, column 2,/,
+  );
+});
+
+test("the arrow keys stop at an edge instead of wrapping", async ({ page }) => {
+  await focusGrid(page);
+
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+
+  await expect(page.locator('[role="gridcell"][tabindex="0"]')).toHaveAttribute(
+    "aria-label",
+    /^Row 1, column 1,/,
+  );
+});
+
+test("the live region announces a placement and a conflict", async ({ page }) => {
+  await focusGrid(page);
+  const status = page.getByRole("status");
+  await expect(status).toHaveAttribute("aria-live", "polite");
+
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("4");
+  await expect(status).toHaveText("Placed 4 in R1C3.");
+
+  await page.keyboard.press("5");
+  await expect(status).toHaveText(
+    "Placed 5 in R1C3. It conflicts with a peer.",
+  );
+});
+
+/** Playwright's `press("Shift+4")` reports key "4", which a real US keyboard
+ *  never does. The event is dispatched by hand so the shifted character the
+ *  browser actually sends is what gets tested. */
+test("Shift and a digit writes one annotation", async ({ page }) => {
+  await focusGrid(page);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "$",
+        code: "Digit4",
+        shiftKey: true,
+        bubbles: true,
+      }),
+    );
+  });
+
+  await expect(page.getByRole("status")).toHaveText("Added 4 to R1C3.");
+  await expect(
+    page.locator('[role="gridcell"][tabindex="0"]'),
+  ).toHaveAttribute("aria-label", /annotations 4/);
+});
+
+test("Tab leaves the board instead of being captured by it", async ({ page }) => {
+  await focusGrid(page);
+
+  await page.keyboard.press("Tab");
+
+  await expect(page.locator('[role="gridcell"]:focus')).toHaveCount(0);
+  await expect(page.locator("button:focus")).toHaveCount(1);
+});
+
+test("every panel control is at least 44 by 44 CSS pixels", async ({ page }) => {
+  await page.goto("/board");
+  const controls = page.locator(".panel button");
+  const count = await controls.count();
+  expect(count).toBeGreaterThan(0);
+
+  for (let index = 0; index < count; index += 1) {
+    const box = await controls.nth(index).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test.describe("reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("the board does not animate", async ({ page }) => {
+    await page.goto("/board");
+    const duration = await page
+      .locator('[role="gridcell"]')
+      .first()
+      .evaluate((node) => getComputedStyle(node).transitionDuration);
+
+    expect(Number.parseFloat(duration)).toBeLessThan(0.001);
+  });
+});
