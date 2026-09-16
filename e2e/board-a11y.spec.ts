@@ -1,10 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { serveOnlyFirstPuzzle } from "./pool";
 
-test("the board page has no automatically detectable accessibility violations", async ({
+test("the free play page has no automatically detectable accessibility violations", async ({
   page,
 }) => {
-  await page.goto("/board");
+  await serveOnlyFirstPuzzle(page);
+  await page.goto("/play/easy");
   await page.locator('[role="grid"]').waitFor();
 
   const results = await new AxeBuilder({ page })

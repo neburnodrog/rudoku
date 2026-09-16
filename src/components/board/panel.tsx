@@ -6,6 +6,8 @@ import type { Digit } from "@/engine/types";
 const DIGITS: readonly Digit[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 export function Panel({
+  header,
+  footer,
   remaining,
   annotating,
   autoCandidates,
@@ -18,7 +20,12 @@ export function Panel({
   onToggleAutoCandidates,
   onUndo,
   onRedo,
+  onCheck,
 }: {
+  /** The timer sits here, above the digits. */
+  header?: React.ReactNode;
+  /** The completion stats sit here, below the status line. */
+  footer?: React.ReactNode;
   remaining: (digit: Digit) => number;
   annotating: boolean;
   autoCandidates: boolean;
@@ -31,9 +38,12 @@ export function Panel({
   onToggleAutoCandidates: () => void;
   onUndo: () => void;
   onRedo: () => void;
+  onCheck: () => void;
 }) {
   return (
     <div className="panel">
+      {header}
+
       <div className="panel-digits">
         {DIGITS.map((digit) => {
           const left = remaining(digit);
@@ -100,11 +110,17 @@ export function Panel({
         Auto-candidates {autoCandidates ? "on" : "off"}
       </button>
 
+      <button type="button" className="panel-wide" onClick={onCheck}>
+        Check board
+      </button>
+
       {/* The one status line. It is the live region too, so a screen reader
           and a sighted player read the same string. */}
       <p role="status" aria-live="polite" className="panel-status">
         {status}
       </p>
+
+      {footer}
     </div>
   );
 }

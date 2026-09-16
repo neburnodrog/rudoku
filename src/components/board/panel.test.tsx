@@ -18,6 +18,7 @@ function renderPanel(overrides: Partial<Parameters<typeof Panel>[0]> = {}) {
     onToggleAutoCandidates: vi.fn(),
     onUndo: vi.fn(),
     onRedo: vi.fn(),
+    onCheck: vi.fn(),
     ...overrides,
   };
   render(<Panel {...props} />);
@@ -70,6 +71,27 @@ describe("panel", () => {
 
     expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Redo" })).toBeDisabled();
+  });
+
+  it("checks the board only when the player asks", async () => {
+    const user = userEvent.setup();
+    const props = renderPanel();
+
+    expect(props.onCheck).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Check board" }));
+
+    expect(props.onCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders the header and footer it is given", () => {
+    renderPanel({
+      header: <p>Easy</p>,
+      footer: <p>Solved</p>,
+    });
+
+    expect(screen.getByText("Easy")).toBeInTheDocument();
+    expect(screen.getByText("Solved")).toBeInTheDocument();
   });
 
   it("exposes the status line as a live region", () => {

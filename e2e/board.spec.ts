@@ -1,14 +1,24 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  PUZZLE,
+  cellName,
+  moveTo,
+  peerIndexes,
+  serveOnlyFirstPuzzle,
+} from "./pool";
 
-const GIVENS =
-  "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
-const SOLUTION =
-  "534678912672195348198342567859761423426853791713924856961537284287419635345286179";
+const EMPTY = PUZZLE.givens.indexOf(".");
+
+/** A digit a peer already holds, so placing it is always a conflict. */
+const CONFLICTING = peerIndexes(EMPTY)
+  .map((index) => PUZZLE.givens[index])
+  .find((digit) => digit !== undefined && digit !== ".") as string;
 
 /** Tabs into the grid. Exactly one cell carries tabindex 0, so one Tab from the
  *  document start lands on it. */
 async function focusGrid(page: Page) {
-  await page.goto("/board");
+  await serveOnlyFirstPuzzle(page);
+  await page.goto("/play/easy");
   await page.locator('[role="grid"]').waitFor();
   await page.keyboard.press("Tab");
   await expect(page.locator('[role="gridcell"][tabindex="0"]')).toBeFocused();
@@ -21,8 +31,8 @@ test("a player solves the puzzle with the keyboard alone", async ({ page }) => {
     await page.keyboard.press("Home");
     for (let col = 0; col < 9; col += 1) {
       const index = row * 9 + col;
-      if (GIVENS[index] === "0") {
-        await page.keyboard.press(SOLUTION[index] as string);
+      if (PUZZLE.givens[index] === ".") {
+        await page.keyboard.press(PUZZLE.solution[index] as string);
       }
       if (col < 8) await page.keyboard.press("ArrowRight");
     }
@@ -70,15 +80,17 @@ test("the live region announces a placement and a conflict", async ({ page }) =>
   await focusGrid(page);
   const status = page.getByRole("status");
   await expect(status).toHaveAttribute("aria-live", "polite");
+  const name = cellName(EMPTY).replace("Row ", "R").replace(", column ", "C");
 
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("4");
-  await expect(status).toHaveText("Placed 4 in R1C3.");
-
-  await page.keyboard.press("5");
+  await moveTo(page, EMPTY);
+  await page.keyboard.press(PUZZLE.solution[EMPTY] as string);
   await expect(status).toHaveText(
-    "Placed 5 in R1C3. It conflicts with a peer.",
+    `Placed ${PUZZLE.solution[EMPTY]} in ${name}.`,
+  );
+
+  await page.keyboard.press(CONFLICTING);
+  await expect(status).toHaveText(
+    `Placed ${CONFLICTING} in ${name}. It conflicts with a peer.`,
   );
 });
 
@@ -87,8 +99,8 @@ test("the live region announces a placement and a conflict", async ({ page }) =>
  *  browser actually sends is what gets tested. */
 test("Shift and a digit writes one annotation", async ({ page }) => {
   await focusGrid(page);
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowRight");
+  await moveTo(page, EMPTY);
+  const name = cellName(EMPTY).replace("Row ", "R").replace(", column ", "C");
 
   await page.evaluate(() => {
     window.dispatchEvent(
@@ -101,7 +113,7 @@ test("Shift and a digit writes one annotation", async ({ page }) => {
     );
   });
 
-  await expect(page.getByRole("status")).toHaveText("Added 4 to R1C3.");
+  await expect(page.getByRole("status")).toHaveText(`Added 4 to ${name}.`);
   await expect(
     page.locator('[role="gridcell"][tabindex="0"]'),
   ).toHaveAttribute("aria-label", /annotations 4/);
@@ -117,10 +129,11 @@ test("Tab leaves the board instead of being captured by it", async ({ page }) =>
 });
 
 test("every panel control is at least 44 by 44 CSS pixels", async ({ page }) => {
-  await page.goto("/board");
+  await serveOnlyFirstPuzzle(page);
+  await page.goto("/play/easy");
   const controls = page.locator(".panel button");
+  await expect(controls.first()).toBeVisible();
   const count = await controls.count();
-  expect(count).toBeGreaterThan(0);
 
   for (let index = 0; index < count; index += 1) {
     const box = await controls.nth(index).boundingBox();
@@ -134,7 +147,8 @@ test.describe("reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
   test("the board does not animate", async ({ page }) => {
-    await page.goto("/board");
+    await serveOnlyFirstPuzzle(page);
+    await page.goto("/play/easy");
     const duration = await page
       .locator('[role="gridcell"]')
       .first()

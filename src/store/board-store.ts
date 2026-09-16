@@ -8,6 +8,7 @@ import {
   inputDigit,
   moveSelection,
   redo,
+  report,
   selectCell,
   toggleAnnotating,
   toggleAutoCandidates,
@@ -25,6 +26,7 @@ export type BoardActions = {
   toggleAutoCandidates: () => void;
   undo: () => void;
   redo: () => void;
+  report: (status: string) => void;
 };
 
 export type BoardStore = BoardState & BoardActions;
@@ -42,4 +44,5 @@ export const useBoardStore = create<BoardStore>((set) => ({
   toggleAutoCandidates: () => set((state) => toggleAutoCandidates(state)),
   undo: () => set((state) => undo(state)),
   redo: () => set((state) => redo(state)),
+  report: (status) => set((state) => report(state, status)),
 }));

@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { cellAt, cellIndex, peersOf } from "@/engine/board";
 import type { Digit } from "@/engine/types";
-import { conflictingCells, remainingCount } from "@/store/board-state";
+import {
+  conflictingCells,
+  remainingCount,
+  wrongCells,
+} from "@/store/board-state";
 import { useBoardStore } from "@/store/board-store";
 import { BoardGrid } from "./board-grid";
 import type { CellHighlight } from "./board-cell";
@@ -26,12 +30,27 @@ function isEraseKey(event: KeyboardEvent): boolean {
   return event.code === "Digit0" || event.code === "Numpad0" || event.key === "0";
 }
 
+const EMPTY: ReadonlySet<number> = new Set();
+
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return ["BUTTON", "A", "INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-export function Workbench({ givens }: { givens: string }) {
+export function Workbench({
+  givens,
+  solution,
+  markMistakes = false,
+  panelHeader,
+  panelFooter,
+}: {
+  givens: string;
+  /** 81 digits. Drives the check action and mistake feedback. */
+  solution: string;
+  markMistakes?: boolean;
+  panelHeader?: React.ReactNode;
+  panelFooter?: React.ReactNode;
+}) {
   const state = useBoardStore();
 
   useEffect(() => {
@@ -39,6 +58,13 @@ export function Workbench({ givens }: { givens: string }) {
   }, [givens]);
 
   const conflicts = useMemo(() => conflictingCells(state), [state]);
+
+  const wrong = useMemo(
+    () => wrongCells(state, solution),
+    [state, solution],
+  );
+
+  const mistakes = markMistakes ? wrong : EMPTY;
 
   const peers = useMemo(() => {
     if (state.selected === null) return new Set<number>();
@@ -56,9 +82,29 @@ export function Workbench({ givens }: { givens: string }) {
       sameDigit:
         selectedDigit !== null && state.cells[index]?.entry === selectedDigit,
       conflict: conflicts.has(index),
+      mistake: mistakes.has(index),
     }),
-    [conflicts, peers, selectedDigit, state.cells, state.selected],
+    [conflicts, mistakes, peers, selectedDigit, state.cells, state.selected],
   );
+
+  const onCheck = useCallback(() => {
+    const store = useBoardStore.getState();
+    const placed = store.cells.filter(
+      (cell) => !cell.given && cell.entry !== null,
+    ).length;
+    if (placed === 0) {
+      store.report("Nothing to check yet.");
+      return;
+    }
+    const count = wrongCells(store, solution).size;
+    if (count === 0) {
+      store.report("Every digit you placed is correct.");
+      return;
+    }
+    store.report(
+      count === 1 ? "1 digit is wrong." : `${count} digits are wrong.`,
+    );
+  }, [solution]);
 
   // Digits, Space, and the history keys fire anywhere on the page. Arrows stay
   // on the board, so a player can still leave the grid by keyboard.
@@ -145,6 +191,8 @@ export function Workbench({ givens }: { givens: string }) {
         onEnter={onGridEnter}
       />
       <Panel
+        header={panelHeader}
+        footer={panelFooter}
         remaining={(digit) => remainingCount(state, digit)}
         annotating={state.annotating}
         autoCandidates={state.autoCandidates}
@@ -157,6 +205,7 @@ export function Workbench({ givens }: { givens: string }) {
         onToggleAutoCandidates={state.toggleAutoCandidates}
         onUndo={state.undo}
         onRedo={state.redo}
+        onCheck={onCheck}
       />
     </div>
   );

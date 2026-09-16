@@ -11,12 +11,15 @@ export type CellHighlight = {
   peer: boolean;
   sameDigit: boolean;
   conflict: boolean;
+  /** An entry the solution contradicts, shown only with mistake feedback on. */
+  mistake: boolean;
 };
 
 export function cellLabel(
   index: number,
   cell: CellState,
   conflict: boolean,
+  mistake = false,
 ): string {
   const { row, col } = cellAt(index);
   const parts = [`Row ${row + 1}`, `column ${col + 1}`];
@@ -29,6 +32,7 @@ export function cellLabel(
     parts.push("empty");
   }
   if (conflict) parts.push("conflict");
+  if (mistake) parts.push("wrong");
   return parts.join(", ");
 }
 
@@ -54,6 +58,7 @@ export function BoardCell({
   if (highlight.peer && !highlight.selected) classes.push("board-cell-peer");
   if (highlight.sameDigit && !highlight.selected) classes.push("board-cell-same");
   if (highlight.conflict) classes.push("board-cell-conflict");
+  if (highlight.mistake) classes.push("board-cell-mistake");
   if (highlight.selected) classes.push("board-cell-selected");
   if (cell.given) classes.push("board-cell-given");
   else if (cell.entry !== null) classes.push("board-cell-entry");
@@ -62,7 +67,7 @@ export function BoardCell({
   return (
     <div
       role="gridcell"
-      aria-label={cellLabel(index, cell, highlight.conflict)}
+      aria-label={cellLabel(index, cell, highlight.conflict, highlight.mistake)}
       aria-selected={highlight.selected}
       tabIndex={highlight.focusable ? 0 : -1}
       data-index={index}

@@ -1,11 +1,18 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { cellIndex } from "@/engine/board";
-import { conflictingCells, remainingCount } from "./board-state";
+import {
+  conflictingCells,
+  entriesString,
+  remainingCount,
+  wrongCells,
+} from "./board-state";
 import { useBoardStore } from "./board-store";
 
 /** An Easy puzzle: it falls to naked singles alone. */
 const PUZZLE =
   "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+const SOLUTION =
+  "534678912672195348198342567859761423426853791713924856961537284287419635345286179";
 
 const at = (row: number, col: number) => cellIndex({ row, col });
 
@@ -295,5 +302,32 @@ describe("derived board facts", () => {
     store().select(at(0, 2));
     store().input(5);
     expect(remainingCount(store(), 5)).toBe(5);
+  });
+});
+
+describe("the grid against a solution", () => {
+  it("reads the grid back as 81 characters with dots for the empty cells", () => {
+    expect(entriesString(store())).toBe(PUZZLE.replace(/0/g, "."));
+  });
+
+  it("flags an entry the solution contradicts", () => {
+    store().select(at(0, 2));
+    store().input(1);
+
+    expect(wrongCells(store(), SOLUTION)).toEqual(new Set([at(0, 2)]));
+  });
+
+  it("flags nothing while every entry matches the solution", () => {
+    store().select(at(0, 2));
+    store().input(4);
+
+    expect(wrongCells(store(), SOLUTION).size).toBe(0);
+  });
+
+  it("writes the status line without adding a history step", () => {
+    store().report("Every digit you placed is correct.");
+
+    expect(store().status).toBe("Every digit you placed is correct.");
+    expect(store().history).toHaveLength(0);
   });
 });

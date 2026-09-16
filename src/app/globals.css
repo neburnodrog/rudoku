@@ -134,7 +134,8 @@ html {
   background: var(--color-same);
 }
 
-.board-cell-conflict {
+.board-cell-conflict,
+.board-cell-mistake {
   color: var(--color-conflict);
   background: var(--color-conflict-soft);
 }
@@ -146,7 +147,8 @@ html {
 
 /* Colorblind mode: marks, never a palette swap. The peer wash stays
    color-only in both states, by ticket 12. */
-.board-cell-marked.board-cell-conflict {
+.board-cell-marked.board-cell-conflict,
+.board-cell-marked.board-cell-mistake {
   text-decoration: underline;
 }
 
@@ -266,4 +268,69 @@ html {
   font-size: 0.78125rem;
   line-height: 1.45;
   color: var(--color-ink-soft);
+}
+
+.board-note {
+  margin: 0 auto;
+  max-width: 34rem;
+  text-align: center;
+  font-size: 0.9375rem;
+  color: var(--color-ink-soft);
+}
+
+.play-links {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+}
+
+.play-links a {
+  text-decoration: underline;
+}
+
+.panel-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-soft);
+}
+
+.panel-timer {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.completion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border-top: 1px solid var(--color-line);
+  padding-top: 1rem;
+}
+
+.completion-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.completion-stats {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  font-size: 0.875rem;
+}
+
+.completion-stats dt {
+  color: var(--color-ink-soft);
+}
+
+.completion-stats dd {
+  text-align: right;
+  font-weight: 600;
 }

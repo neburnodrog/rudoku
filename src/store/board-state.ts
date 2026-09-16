@@ -356,3 +356,27 @@ export function isSolved(state: BoardState): boolean {
     conflictingCells(state).size === 0
   );
 }
+
+/** The grid as 81 characters, "." for an empty cell. */
+export function entriesString(state: BoardState): string {
+  return state.cells.map((cell) => cell.entry ?? ".").join("");
+}
+
+/** Entries the solution contradicts. Givens are never wrong. */
+export function wrongCells(
+  state: BoardState,
+  solution: string,
+): ReadonlySet<number> {
+  const wrong = new Set<number>();
+  state.cells.forEach((cell, index) => {
+    if (cell.given || cell.entry === null) return;
+    if (String(cell.entry) !== solution[index]) wrong.add(index);
+  });
+  return wrong;
+}
+
+/** Writes the status line without touching the grid or history. Checks and
+ *  hints report through here, so they stay out of undo. */
+export function report(state: BoardState, status: string): BoardState {
+  return withStatus(state, status);
+}
