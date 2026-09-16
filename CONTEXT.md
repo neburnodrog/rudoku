@@ -23,6 +23,9 @@ _Avoid_: tier in UI copy, level
 
 **Pool.** One of the three disjoint puzzle sets in the shipped dataset: free play (per difficulty), daily, and practice (per technique).
 
+**Gate.** The engine check the offline pipeline runs before it writes a puzzle. It accepts a board only when the board has a unique solution, falls to the ladder with no guessing, and earns the difficulty it claims. Nothing else guards the dataset.
+_Avoid_: validator, filter
+
 **Ceiling.** The hardest tier the app teaches and hints. Decided on the map: tier 3, the pattern tier, with tier 4 kept open for a future upgrade.
 
 **Detector.** The engine unit for one technique: it finds the pattern on a board and reports the technique, cause cells, candidates, and eliminations. Hints and grading both run the detector ladder.
