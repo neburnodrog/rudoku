@@ -11,12 +11,15 @@ export const STORAGE_KEY = "sudoku-progress";
 
 /**
  * Marks every Easy puzzle but the first as solved, so selection has exactly one
- * unseen record left and the test knows which grid it will meet.
+ * unseen record left and the test knows which grid it will meet. The script
+ * runs on every navigation, so it writes only when nothing is stored: a reload
+ * must not wipe the progress the journey just made.
  */
 export async function serveOnlyFirstPuzzle(page: Page) {
   const solved = POOL.slice(1).map((record) => record.id);
   await page.addInitScript(
     ([key, ids]) => {
+      if (localStorage.getItem(key as string) !== null) return;
       const entries = (ids as string[]).map((id) => [id, { seconds: 0, hints: 0 }]);
       localStorage.setItem(
         key as string,

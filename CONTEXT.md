@@ -67,6 +67,9 @@ _Avoid_: tip, clue
 **Snapshot.** The saved state of one in-progress game (grid, annotations, elapsed time, hints used), kept per game context so an unfinished puzzle survives reload. The undo stack is not part of it.
 _Avoid_: autosave, save game
 
+**Game context.** The slot a snapshot is held under: one per free-play difficulty, one for the daily, one per practice puzzle. A new snapshot replaces the one its context already holds.
+_Avoid_: session, slot
+
 **History.** The single undo stack of grid edits in one game: entries, erases, and annotation changes. Toggles, hint requests, and checks are view state and never enter it. Undo and redo both walk it; a new edit discards the forward part.
 _Avoid_: undo stack in UI copy, action log
 

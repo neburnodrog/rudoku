@@ -1,5 +1,6 @@
 import { EntryCard } from "@/components/entry-card";
-import { ResumeSlot } from "@/components/resume-slot";
+import { LastDifficulty } from "@/components/last-difficulty";
+import { StoredResumeSlot } from "@/components/resume-slot";
 import { APP_NAME, APP_TAGLINE } from "@/config/app";
 
 export default function LandingPage() {
@@ -12,7 +13,7 @@ export default function LandingPage() {
         <h1 className="text-3xl font-semibold sm:text-4xl">{APP_TAGLINE}</h1>
       </header>
 
-      <ResumeSlot />
+      <StoredResumeSlot />
 
       <ul aria-label="Entry points" className="grid gap-4 sm:grid-cols-3">
         <EntryCard
@@ -24,6 +25,7 @@ export default function LandingPage() {
           title="Free play"
           description="Endless puzzles at four difficulties, with teaching hints."
           href="/play"
+          meta={<LastDifficulty />}
         />
         <EntryCard
           title="Daily"

@@ -9,15 +9,17 @@ import {
   moveSelection,
   redo,
   report,
+  restoreBoardState,
   selectCell,
   toggleAnnotating,
   toggleAutoCandidates,
   undo,
   type BoardState,
+  type SavedGrid,
 } from "./board-state";
 
 export type BoardActions = {
-  load: (givens: string) => void;
+  load: (givens: string, saved?: SavedGrid) => void;
   select: (index: number) => void;
   move: (delta: { rows?: number; cols?: number }, toEdge?: boolean) => void;
   input: (digit: Digit, invert?: boolean) => void;
@@ -35,7 +37,10 @@ export type BoardStore = BoardState & BoardActions;
  *  testable without React and the engine can read the grid outside it. */
 export const useBoardStore = create<BoardStore>((set) => ({
   ...createBoardState(".".repeat(81)),
-  load: (givens) => set(() => createBoardState(givens)),
+  load: (givens, saved) =>
+    set(() =>
+      saved ? restoreBoardState(givens, saved) : createBoardState(givens),
+    ),
   select: (index) => set((state) => selectCell(state, index)),
   move: (delta, toEdge) => set((state) => moveSelection(state, delta, toEdge)),
   input: (digit, invert) => set((state) => inputDigit(state, digit, invert)),

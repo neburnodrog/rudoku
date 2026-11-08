@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { cellIndex } from "@/engine/board";
 import {
+  annotationsString,
   conflictingCells,
   entriesString,
   remainingCount,
+  savedGrid,
   wrongCells,
 } from "./board-state";
 import { useBoardStore } from "./board-store";
@@ -329,5 +331,59 @@ describe("the grid against a solution", () => {
 
     expect(store().status).toBe("Every digit you placed is correct.");
     expect(store().history).toHaveLength(0);
+  });
+});
+
+describe("snapshot round-trip", () => {
+  it("restores entries and annotations onto the same givens", () => {
+    store().select(at(0, 2));
+    store().input(4);
+    store().select(at(0, 3));
+    store().toggleAnnotating();
+    store().input(6);
+    store().input(8);
+    const saved = savedGrid(store());
+
+    store().load(PUZZLE, saved);
+
+    expect(cell(at(0, 2)).entry).toBe(4);
+    expect(cell(at(0, 3)).annotations).toEqual([6, 8]);
+    expect(savedGrid(store())).toEqual(saved);
+  });
+
+  it("does not restore the undo stack", () => {
+    store().select(at(0, 2));
+    store().input(4);
+
+    store().load(PUZZLE, savedGrid(store()));
+
+    expect(store().history).toEqual([]);
+    expect(store().historyIndex).toBe(0);
+  });
+
+  it("saves the player's own annotations while auto-candidates is on", () => {
+    store().select(at(0, 2));
+    store().toggleAnnotating();
+    store().input(7);
+    const manual = annotationsString(store());
+
+    store().toggleAutoCandidates();
+
+    expect(annotationsString(store())).toBe(manual);
+  });
+
+  it("starts from the givens when the saved grid is the wrong size", () => {
+    const givens = entriesString(store());
+
+    store().load(PUZZLE, { entries: "123", annotations: "" });
+
+    expect(entriesString(store())).toBe(givens);
+  });
+
+  it("ignores a saved entry that lands on a given", () => {
+    store().load(PUZZLE, { entries: "9".repeat(81), annotations: "" });
+
+    expect(cell(0).entry).toBe(5);
+    expect(cell(at(0, 2)).entry).toBe(9);
   });
 });

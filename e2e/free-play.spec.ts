@@ -68,7 +68,7 @@ test("the solve is recorded so the same puzzle is not served again", async ({
 
   const solved = await page.evaluate((key) => {
     const raw = localStorage.getItem(key);
-    return Object.keys(JSON.parse(raw ?? "{}").freePlay?.easy ?? {});
+    return JSON.parse(raw ?? "{}").freePlay?.easy?.seen ?? [];
   }, STORAGE_KEY);
 
   expect(solved).toContain(PUZZLE.id);

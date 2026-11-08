@@ -61,6 +61,54 @@ export function createBoardState(givens: string): BoardState {
   };
 }
 
+/** What a snapshot keeps of the grid. History is deliberately absent. */
+export type SavedGrid = {
+  entries: string;
+  annotations: string;
+};
+
+/** 81 groups of digits, comma separated. While auto-candidates is on the cells
+ *  hold derived marks, so the player's own annotations are the ones saved. */
+export function annotationsString(state: BoardState): string {
+  const manual = state.manualAnnotations;
+  return state.cells
+    .map((cell, index) => (manual?.[index] ?? cell.annotations).join(""))
+    .join(",");
+}
+
+export function savedGrid(state: BoardState): SavedGrid {
+  return { entries: entriesString(state), annotations: annotationsString(state) };
+}
+
+function parseAnnotations(serialized: string): readonly (readonly Digit[])[] {
+  const groups = serialized.split(",");
+  return Array.from({ length: CELL_COUNT }, (_, index) =>
+    [...(groups[index] ?? "")]
+      .filter((char) => char >= "1" && char <= "9")
+      .map((char) => Number(char) as Digit),
+  );
+}
+
+/** A grid of the right size restores; anything else falls back to the givens,
+ *  so a snapshot from an older dataset costs a resume, never the puzzle. */
+export function restoreBoardState(givens: string, saved: SavedGrid): BoardState {
+  const base = createBoardState(givens);
+  if (saved.entries.length !== CELL_COUNT) return base;
+
+  const annotations = parseAnnotations(saved.annotations);
+  const cells = base.cells.map((cell, index) => {
+    if (cell.given) return cell;
+    const char = saved.entries[index] ?? ".";
+    const entry = char >= "1" && char <= "9" ? (Number(char) as Digit) : null;
+    return {
+      ...cell,
+      entry,
+      annotations: entry === null ? (annotations[index] ?? []) : [],
+    };
+  });
+  return { ...base, cells };
+}
+
 export function toEngineBoard(state: BoardState): Board {
   return {
     digits: state.cells.map((cell) => cell.entry),

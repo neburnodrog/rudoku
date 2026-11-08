@@ -7,6 +7,7 @@ import {
   conflictingCells,
   remainingCount,
   wrongCells,
+  type SavedGrid,
 } from "@/store/board-state";
 import { useBoardStore } from "@/store/board-store";
 import { BoardGrid } from "./board-grid";
@@ -40,6 +41,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export function Workbench({
   givens,
   solution,
+  saved,
   markMistakes = false,
   panelHeader,
   panelFooter,
@@ -47,6 +49,8 @@ export function Workbench({
   givens: string;
   /** 81 digits. Drives the check action and mistake feedback. */
   solution: string;
+  /** An unfinished grid to restore instead of starting from the givens. */
+  saved?: SavedGrid;
   markMistakes?: boolean;
   panelHeader?: React.ReactNode;
   panelFooter?: React.ReactNode;
@@ -54,8 +58,8 @@ export function Workbench({
   const state = useBoardStore();
 
   useEffect(() => {
-    useBoardStore.getState().load(givens);
-  }, [givens]);
+    useBoardStore.getState().load(givens, saved);
+  }, [givens, saved]);
 
   const conflicts = useMemo(() => conflictingCells(state), [state]);
 

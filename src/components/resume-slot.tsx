@@ -1,9 +1,11 @@
-import Link from "next/link";
+"use client";
 
-export type ResumeTarget = {
-  label: string;
-  href: string;
-};
+import Link from "next/link";
+import { useMemo } from "react";
+import { resumeTarget, todayKey, type ResumeTarget } from "@/store/resume";
+import { useProgress } from "@/store/use-progress";
+
+export type { ResumeTarget };
 
 /**
  * Ticket 15: with no target the slot renders a bare spacer, so a player who
@@ -22,4 +24,19 @@ export function ResumeSlot({ target }: { target?: ResumeTarget }) {
       </Link>
     </section>
   );
+}
+
+/** Progress lives on the device, so the one link can only be chosen in the
+ *  browser. The static page ships the spacer. */
+export function StoredResumeSlot() {
+  const progress = useProgress();
+  const target = useMemo(
+    () =>
+      progress === null
+        ? undefined
+        : (resumeTarget(progress, { today: todayKey() }) ?? undefined),
+    [progress],
+  );
+
+  return <ResumeSlot target={target} />;
 }

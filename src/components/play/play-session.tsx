@@ -1,13 +1,20 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Workbench } from "@/components/board/workbench";
 import { difficultyLabel } from "@/config/difficulty";
 import type { PuzzleRecord } from "@/data/puzzle";
 import type { Difficulty } from "@/engine";
-import { entriesString } from "@/store/board-state";
+import { entriesString, savedGrid } from "@/store/board-state";
 import { useBoardStore } from "@/store/board-store";
-import { updateProgress, withSolve } from "@/store/progress";
+import { createDebouncedWriter, type DebouncedWriter } from "@/store/persist";
+import {
+  updateProgress,
+  withSnapshot,
+  withSolve,
+  withoutSnapshot,
+  type Snapshot,
+} from "@/store/progress";
 import { Completion } from "./completion";
 import { formatElapsed, useElapsed } from "./elapsed";
 
@@ -21,35 +28,96 @@ const HINTS_USED = 0;
 export function PlaySession({
   record,
   difficulty,
+  context,
+  resumed,
   markMistakes,
   onNext,
 }: {
   record: PuzzleRecord;
   difficulty: Difficulty;
+  /** Storage key for this game context, from `freePlayContext` and friends. */
+  context: string;
+  /** The unfinished grid this session picks back up, if there is one. */
+  resumed: Snapshot | null;
   markMistakes: boolean;
   onNext: () => void;
 }) {
   const solved = useBoardStore(
     (state) => entriesString(state) === record.solution,
   );
-  const seconds = useElapsed(!solved);
+  const seconds = useElapsed(!solved, resumed?.seconds ?? 0);
   const recorded = useRef(false);
+  const writer = useRef<DebouncedWriter | null>(null);
+
+  const saved = useMemo(
+    () =>
+      resumed === null
+        ? undefined
+        : { entries: resumed.entries, annotations: resumed.annotations },
+    [resumed],
+  );
+
+  // The write reads the live store and the live timer, so the writer itself is
+  // built once per puzzle and never needs rebuilding as either changes. This
+  // effect is declared first, so the two below it see current values.
+  const latest = useRef({ seconds: resumed?.seconds ?? 0, solved: false });
+
+  useEffect(() => {
+    latest.current = { seconds, solved };
+  }, [seconds, solved]);
+
+  useEffect(() => {
+    const pending = createDebouncedWriter(() => {
+      if (latest.current.solved) return;
+      updateProgress((progress) =>
+        withSnapshot(progress, context, {
+          puzzleId: record.id,
+          givens: record.givens,
+          ...savedGrid(useBoardStore.getState()),
+          seconds: latest.current.seconds,
+          hints: HINTS_USED,
+        }),
+      );
+    });
+    writer.current = pending;
+
+    const unsubscribe = useBoardStore.subscribe(pending.schedule);
+    const flush = () => pending.flush();
+    window.addEventListener("pagehide", flush);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener("pagehide", flush);
+      pending.cancel();
+      writer.current = null;
+    };
+  }, [context, record.id, record.givens]);
+
+  // A tab left open on an untouched board still owes the clock to storage.
+  useEffect(() => {
+    if (!solved) writer.current?.schedule();
+  }, [seconds, solved]);
 
   useEffect(() => {
     if (!solved || recorded.current) return;
     recorded.current = true;
+    writer.current?.cancel();
     updateProgress((progress) =>
-      withSolve(progress, difficulty, record.id, {
-        seconds,
-        hints: HINTS_USED,
-      }),
+      withoutSnapshot(
+        withSolve(progress, difficulty, record.id, {
+          seconds,
+          hints: HINTS_USED,
+        }),
+        context,
+      ),
     );
-  }, [solved, seconds, difficulty, record.id]);
+  }, [solved, seconds, difficulty, record.id, context]);
 
   return (
     <Workbench
       givens={record.givens}
       solution={record.solution}
+      saved={saved}
       markMistakes={markMistakes}
       panelHeader={
         <div className="panel-meta">
