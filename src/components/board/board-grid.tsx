@@ -9,6 +9,7 @@ export function BoardGrid({
   cells,
   highlightAt,
   colorblind,
+  markConflicts,
   onSelect,
   onKeyDown,
   onEnter,
@@ -16,6 +17,7 @@ export function BoardGrid({
   cells: readonly CellState[];
   highlightAt: (index: number) => CellHighlight;
   colorblind: boolean;
+  markConflicts: boolean;
   onSelect: (index: number) => void;
   onKeyDown: (event: React.KeyboardEvent) => void;
   /** Focus entering the grid makes its focusable cell the selected one, so the
@@ -54,6 +56,7 @@ export function BoardGrid({
                 cell={cell}
                 highlight={highlightAt(index)}
                 colorblind={colorblind}
+                markConflicts={markConflicts}
                 onSelect={onSelect}
               />
             );

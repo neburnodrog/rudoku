@@ -15,10 +15,13 @@ export const STORAGE_KEY = "sudoku-progress";
  * runs on every navigation, so it writes only when nothing is stored: a reload
  * must not wipe the progress the journey just made.
  */
-export async function serveOnlyFirstPuzzle(page: Page) {
+export async function serveOnlyFirstPuzzle(
+  page: Page,
+  settings: Record<string, boolean> = {},
+) {
   const solved = POOL.slice(1).map((record) => record.id);
   await page.addInitScript(
-    ([key, ids]) => {
+    ([key, ids, stored]) => {
       if (localStorage.getItem(key as string) !== null) return;
       const entries = (ids as string[]).map((id) => [id, { seconds: 0, hints: 0 }]);
       localStorage.setItem(
@@ -27,12 +30,25 @@ export async function serveOnlyFirstPuzzle(page: Page) {
           version: 1,
           lastDifficulty: "easy",
           freePlay: { easy: Object.fromEntries(entries) },
-          settings: {},
+          settings: stored,
         }),
       );
     },
-    [STORAGE_KEY, solved] as const,
+    [STORAGE_KEY, solved, settings] as const,
   );
+}
+
+/**
+ * Tabs until the board has focus. The settings gear sits ahead of the grid in
+ * the header, so the count is not fixed and a later header control must not
+ * break every journey.
+ */
+export async function focusGrid(page: Page) {
+  for (let step = 0; step < 6; step += 1) {
+    if ((await page.locator('[role="gridcell"]:focus').count()) > 0) return;
+    await page.keyboard.press("Tab");
+  }
+  throw new Error("Tab never reached the board.");
 }
 
 export function cellName(index: number): string {

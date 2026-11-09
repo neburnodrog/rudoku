@@ -29,12 +29,33 @@ export type Snapshot = {
   hints: number;
 };
 
-/** Ticket 22 owns the full table. Slice 20 reads the one value it needs. */
+/** Every player preference. The defaults are the table in ticket 22. */
 export type Settings = {
   mistakeFeedback: boolean;
+  /** False hides the timer on the board page. */
+  timer: boolean;
+  colorblind: boolean;
+  peerWash: boolean;
+  sameDigitWash: boolean;
+  conflictMarking: boolean;
+  autoCandidates: boolean;
+  hints: boolean;
 };
 
-export const DEFAULT_SETTINGS: Settings = { mistakeFeedback: false };
+export type SettingKey = keyof Settings;
+
+export const DEFAULT_SETTINGS: Settings = {
+  mistakeFeedback: false,
+  timer: true,
+  colorblind: false,
+  peerWash: false,
+  sameDigitWash: true,
+  conflictMarking: true,
+  autoCandidates: false,
+  hints: true,
+};
+
+export const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as readonly SettingKey[];
 
 /** Ids and stats are kept apart because a recycle clears what has been seen
  *  and keeps every time the player ever posted. */
@@ -182,15 +203,24 @@ export function statsOf(
 }
 
 /** Every field is coerced, so a hand-edited or half-written value reads as its
- *  default instead of as a truthy string. */
+ *  default instead of as a truthy string. A key the document never stored is
+ *  what a first visit looks like, which is why settings are stored partial. */
 export function settingsOf(document: ProgressDocument): Settings {
   const stored = document.settings;
-  return {
-    mistakeFeedback:
-      typeof stored.mistakeFeedback === "boolean"
-        ? stored.mistakeFeedback
-        : DEFAULT_SETTINGS.mistakeFeedback,
-  };
+  const settings = { ...DEFAULT_SETTINGS };
+  for (const key of SETTING_KEYS) {
+    const value = stored[key];
+    if (typeof value === "boolean") settings[key] = value;
+  }
+  return settings;
+}
+
+export function withSetting(
+  document: ProgressDocument,
+  key: SettingKey,
+  value: boolean,
+): ProgressDocument {
+  return { ...document, settings: { ...document.settings, [key]: value } };
 }
 
 export function withSolve(

@@ -15,6 +15,7 @@ import {
   updateProgress,
   withLastDifficulty,
   withPoolRecycled,
+  withSetting,
   withSnapshot,
   withSolve,
   withoutSnapshot,
@@ -134,8 +135,35 @@ describe("the last played difficulty", () => {
 });
 
 describe("settings", () => {
-  it("has mistake feedback off by default", () => {
-    expect(settingsOf(emptyProgress()).mistakeFeedback).toBe(false);
+  it("has the ticket 22 defaults on a first visit", () => {
+    expect(settingsOf(emptyProgress())).toEqual({
+      mistakeFeedback: false,
+      timer: true,
+      colorblind: false,
+      peerWash: false,
+      sameDigitWash: true,
+      conflictMarking: true,
+      autoCandidates: false,
+      hints: true,
+    });
+  });
+
+  it("keeps the settings it was not asked to change", () => {
+    const document = withSetting(
+      withSetting(emptyProgress(), "timer", false),
+      "peerWash",
+      true,
+    );
+
+    expect(settingsOf(document).timer).toBe(false);
+    expect(settingsOf(document).peerWash).toBe(true);
+    expect(settingsOf(document).sameDigitWash).toBe(true);
+  });
+
+  it("reads a default-on setting back as off once it is stored", () => {
+    const document = withSetting(emptyProgress(), "sameDigitWash", false);
+
+    expect(settingsOf(document).sameDigitWash).toBe(false);
   });
 
   it("reads a stored value that is not a boolean as the default", () => {

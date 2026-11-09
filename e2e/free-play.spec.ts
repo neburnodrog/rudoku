@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   PUZZLE,
   STORAGE_KEY,
+  focusGrid,
   moveTo,
   serveOnlyFirstPuzzle,
 } from "./pool";
@@ -13,7 +14,7 @@ async function openEasy(page: Page) {
   await serveOnlyFirstPuzzle(page);
   await page.goto("/play/easy");
   await page.locator('[role="grid"]').waitFor();
-  await page.keyboard.press("Tab");
+  await focusGrid(page);
 }
 
 async function solveTheBoard(page: Page) {

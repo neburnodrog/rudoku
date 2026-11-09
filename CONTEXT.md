@@ -58,7 +58,7 @@ _Avoid_: tip, clue
 
 **Free play.** Solving self-chosen puzzles outside any lesson.
 
-**Auto-candidates.** A toggle that fills and maintains every cell's candidates automatically, replacing manual annotations while on.
+**Auto-candidates.** A setting that fills and maintains every cell's candidates automatically, replacing manual annotations while on. Switching it off hands the player's own annotations back exactly as they stood.
 
 **Daily puzzle.** The one puzzle all players share on a given date, picked deterministically from the daily pool by date index.
 
@@ -78,6 +78,12 @@ _Avoid_: cheat sheet, help modal
 
 **Status line.** The one text line in the board's side panel that shows the latest board event, such as a conflict or the current hint stage. Its string also feeds the screen reader live region.
 _Avoid_: toast, notification
+
+**Settings.** The player's preferences, held in one dialog opened from the gear in the board page header and stored alongside progress. Every setting applies to every puzzle; the panel carries none of them.
+_Avoid_: options, config
+
+**Wash.** The background tint a cell carries to show how it relates to the selected cell: the peer wash over its row, column, and box, the same-digit wash over the cells holding its digit. Both are settings, and neither changes the digit's color.
+_Avoid_: highlight, shading
 
 **Colorblind mode.** A settings toggle that adds non-color marks to the informative board states: conflict, same-digit, and the hint anatomy. Off by default; the peer wash never changes.
 

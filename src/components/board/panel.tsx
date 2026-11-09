@@ -10,14 +10,12 @@ export function Panel({
   footer,
   remaining,
   annotating,
-  autoCandidates,
   canUndo,
   canRedo,
   status,
   onDigit,
   onErase,
   onToggleAnnotating,
-  onToggleAutoCandidates,
   onUndo,
   onRedo,
   onCheck,
@@ -28,14 +26,12 @@ export function Panel({
   footer?: React.ReactNode;
   remaining: (digit: Digit) => number;
   annotating: boolean;
-  autoCandidates: boolean;
   canUndo: boolean;
   canRedo: boolean;
   status: string;
   onDigit: (digit: Digit, invert: boolean) => void;
   onErase: () => void;
   onToggleAnnotating: () => void;
-  onToggleAutoCandidates: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onCheck: () => void;
@@ -100,15 +96,6 @@ export function Panel({
           <Redo2 aria-hidden size={18} />
         </button>
       </div>
-
-      <button
-        type="button"
-        className="panel-wide"
-        aria-pressed={autoCandidates}
-        onClick={onToggleAutoCandidates}
-      >
-        Auto-candidates {autoCandidates ? "on" : "off"}
-      </button>
 
       <button type="button" className="panel-wide" onClick={onCheck}>
         Check board

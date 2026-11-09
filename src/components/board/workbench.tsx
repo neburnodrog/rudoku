@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { cellAt, cellIndex, peersOf } from "@/engine/board";
 import type { Digit } from "@/engine/types";
+import { modalIsOpen } from "@/components/modal";
 import {
   conflictingCells,
   remainingCount,
@@ -10,6 +11,7 @@ import {
   type SavedGrid,
 } from "@/store/board-state";
 import { useBoardStore } from "@/store/board-store";
+import { useSettings } from "@/store/use-settings";
 import { BoardGrid } from "./board-grid";
 import type { CellHighlight } from "./board-cell";
 import { Panel } from "./panel";
@@ -42,7 +44,6 @@ export function Workbench({
   givens,
   solution,
   saved,
-  markMistakes = false,
   panelHeader,
   panelFooter,
 }: {
@@ -51,15 +52,26 @@ export function Workbench({
   solution: string;
   /** An unfinished grid to restore instead of starting from the givens. */
   saved?: SavedGrid;
-  markMistakes?: boolean;
   panelHeader?: React.ReactNode;
   panelFooter?: React.ReactNode;
 }) {
   const state = useBoardStore();
+  const settings = useSettings();
 
   useEffect(() => {
     useBoardStore.getState().load(givens, saved);
   }, [givens, saved]);
+
+  // Auto-candidates is a setting, but its per-puzzle promise lives in the board
+  // store: the transition is what stashes the player's own annotations and
+  // hands them back. Loading a puzzle starts it off, so this follows the
+  // setting back on.
+  useEffect(() => {
+    const store = useBoardStore.getState();
+    if (store.autoCandidates !== settings.autoCandidates) {
+      store.toggleAutoCandidates();
+    }
+  }, [settings.autoCandidates, state.autoCandidates]);
 
   const conflicts = useMemo(() => conflictingCells(state), [state]);
 
@@ -68,15 +80,17 @@ export function Workbench({
     [state, solution],
   );
 
-  const mistakes = markMistakes ? wrong : EMPTY;
+  const mistakes = settings.mistakeFeedback ? wrong : EMPTY;
 
   const peers = useMemo(() => {
-    if (state.selected === null) return new Set<number>();
+    if (state.selected === null || !settings.peerWash) return EMPTY;
     return new Set(peersOf(cellAt(state.selected)).map(cellIndex));
-  }, [state.selected]);
+  }, [state.selected, settings.peerWash]);
 
   const selectedDigit =
-    state.selected === null ? null : (state.cells[state.selected]?.entry ?? null);
+    !settings.sameDigitWash || state.selected === null
+      ? null
+      : (state.cells[state.selected]?.entry ?? null);
 
   const highlightAt = useCallback(
     (index: number): CellHighlight => ({
@@ -114,6 +128,7 @@ export function Workbench({
   // on the board, so a player can still leave the grid by keyboard.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (modalIsOpen()) return;
       const store = useBoardStore.getState();
       const meta = event.ctrlKey || event.metaKey;
 
@@ -159,6 +174,7 @@ export function Workbench({
   const onGridKeyDown = useCallback((event: React.KeyboardEvent) => {
     const store = useBoardStore.getState();
     const toEdge = event.shiftKey;
+    const wholeGrid = event.ctrlKey || event.metaKey;
     switch (event.key) {
       case "ArrowUp":
         store.move({ rows: -1 }, toEdge);
@@ -173,10 +189,10 @@ export function Workbench({
         store.move({ cols: 1 }, toEdge);
         break;
       case "Home":
-        store.move({ cols: -1 }, true);
+        store.move(wholeGrid ? { rows: -1, cols: -1 } : { cols: -1 }, true);
         break;
       case "End":
-        store.move({ cols: 1 }, true);
+        store.move(wholeGrid ? { rows: 1, cols: 1 } : { cols: 1 }, true);
         break;
       default:
         return;
@@ -189,7 +205,8 @@ export function Workbench({
       <BoardGrid
         cells={state.cells}
         highlightAt={highlightAt}
-        colorblind={false}
+        colorblind={settings.colorblind}
+        markConflicts={settings.conflictMarking}
         onSelect={state.select}
         onKeyDown={onGridKeyDown}
         onEnter={onGridEnter}
@@ -199,14 +216,12 @@ export function Workbench({
         footer={panelFooter}
         remaining={(digit) => remainingCount(state, digit)}
         annotating={state.annotating}
-        autoCandidates={state.autoCandidates}
         canUndo={state.historyIndex > 0}
         canRedo={state.historyIndex < state.history.length}
         status={state.status}
         onDigit={(digit, invert) => state.input(digit, invert)}
         onErase={state.erase}
         onToggleAnnotating={state.toggleAnnotating}
-        onToggleAutoCandidates={state.toggleAutoCandidates}
         onUndo={state.undo}
         onRedo={state.redo}
         onCheck={onCheck}

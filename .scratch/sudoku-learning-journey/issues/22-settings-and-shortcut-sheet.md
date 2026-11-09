@@ -1,6 +1,6 @@
 # Settings panel and shortcut sheet
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: 21
 
@@ -39,24 +39,73 @@ The hint house glow exists only after slice 27, so wire the colorblind class now
 
 ## Acceptance criteria
 
-- [ ] Every setting in the table above has its stated default on a first visit
-- [ ] Mistake feedback off by default, and on it flags a wrong digit at the moment of placement
-- [ ] Peer wash off by default, and the selected cell still shows its accent outline
-- [ ] Turning peer wash on washes the selected cell's row, column, and box
-- [ ] Turning same-digit wash off leaves matching digits unwashed
-- [ ] Turning conflict marking off leaves a repeated digit unreddened, and the status line still names the conflict
-- [ ] Auto-candidates is reachable only from settings, and the panel has no auto-candidates toggle
-- [ ] Switching auto-candidates off restores the player's manual annotations exactly
-- [ ] With hints off the panel hides the hint control and the H key does nothing
-- [ ] Hiding the timer removes it from the board page and the setting persists across a reload
-- [ ] Colorblind mode adds an underline to conflicts and a ring to same-digit matches
-- [ ] The peer wash is unchanged in colorblind mode
-- [ ] `?` opens the shortcut sheet from the game page
-- [ ] Settings links to the shortcut sheet
-- [ ] No game key fires while the dialog is open
-- [ ] A Playwright test opens and closes the shortcut sheet and asserts focus returns to the opener
-- [ ] Settings survive a reload
+- [x] Every setting in the table above has its stated default on a first visit
+- [x] Mistake feedback off by default, and on it flags a wrong digit at the moment of placement
+- [x] Peer wash off by default, and the selected cell still shows its accent outline
+- [x] Turning peer wash on washes the selected cell's row, column, and box
+- [x] Turning same-digit wash off leaves matching digits unwashed
+- [x] Turning conflict marking off leaves a repeated digit unreddened, and the status line still names the conflict
+- [x] Auto-candidates is reachable only from settings, and the panel has no auto-candidates toggle
+- [x] Switching auto-candidates off restores the player's manual annotations exactly
+- [ ] With hints off the panel hides the hint control and the H key does nothing (no hint control exists yet: slice 27)
+- [x] Hiding the timer removes it from the board page and the setting persists across a reload
+- [x] Colorblind mode adds an underline to conflicts and a ring to same-digit matches
+- [x] The peer wash is unchanged in colorblind mode
+- [x] `?` opens the shortcut sheet from the game page
+- [x] Settings links to the shortcut sheet
+- [x] No game key fires while the dialog is open
+- [x] A Playwright test opens and closes the shortcut sheet and asserts focus returns to the opener
+- [x] Settings survive a reload
 
 ## Blocked by
 
 - [21](21-progress-storage-and-snapshots.md)
+
+## Answer
+
+Done. `pnpm lint`, `pnpm typecheck`, 163 unit tests, and 30 Playwright tests
+pass.
+
+What landed:
+
+- `Settings` in `src/store/progress.ts` is the full table. It stores partially:
+  a key the document never wrote reads as its default, so a new setting needs no
+  migration and the version stays at 2. `settingsOf` coerces every field, so a
+  hand-edited string reads as the default rather than as something truthy.
+- `src/store/use-settings.ts` is the thin settings store the spec asks for. It
+  reads the same document as everything else through `useProgress`, so there is
+  one source of truth and a write from the dialog reaches the board on the next
+  render. `setSetting` is the only writer.
+- The gear sits in the board page header, right of the title, settled with the
+  user. The panel list is closed by the spec, so no preference joined it and the
+  auto-candidates toggle left it.
+- `src/components/modal.tsx` wraps a native `<dialog>`, so the focus trap,
+  Escape, and the return of focus to the opener are the browser's work. The
+  sheet opens over the settings dialog rather than replacing it, which is what
+  hands focus back to the link that opened it. `modalIsOpen` reads
+  `dialog[open]`, and the board's key handler stands down while it is true.
+- The locked key map lives once, in `src/config/shortcuts.ts`, and the sheet is
+  its only reader.
+
+Calls the ticket left open:
+
+- Teaching hints is the one acceptance box still unchecked. The setting exists,
+  persists, and has its row in the dialog, but there is no hint control to hide
+  and no H key to stop until slice 27, which reads `settings.hints`.
+- Auto-candidates stays a board-store transition with a settings control in
+  front of it: the transition is what stashes the player's annotations and hands
+  them back, and loading a puzzle starts it off, so the Workbench follows the
+  setting back on. Only the control moved, as the ticket required.
+- Conflict marking gates the class, never the state. The cell still names the
+  conflict in its accessible name and the status line still reports it, so
+  turning the red off costs the color and nothing else.
+- Ctrl+Home and Ctrl+End now jump to the first and last cell of the grid. Ticket
+  13 locked them and slice 18 shipped only the row-edge pair, so the sheet would
+  have listed a binding that did nothing.
+- The gear is the first tabbable element on the board page, so one Tab no longer
+  reaches the grid. `focusGrid` in `e2e/pool.ts` tabs until a cell has focus
+  rather than counting presses, which is what keeps the next header control from
+  breaking every journey.
+- jsdom 28 ships `<dialog>` without `showModal`, so `vitest.setup.ts` stands in
+  for it by moving the `open` attribute. The focus trap and the backdrop are the
+  browser's, and `e2e/settings.spec.ts` covers them.

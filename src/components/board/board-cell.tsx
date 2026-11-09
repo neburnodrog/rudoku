@@ -43,12 +43,16 @@ export function BoardCell({
   cell,
   highlight,
   colorblind,
+  markConflicts,
   onSelect,
 }: {
   index: number;
   cell: CellState;
   highlight: CellHighlight;
   colorblind: boolean;
+  /** Off leaves a repeating digit unreddened. The cell still names the
+   *  conflict, so the status line and the screen reader keep reporting it. */
+  markConflicts: boolean;
   onSelect: (index: number) => void;
 }) {
   const { row, col } = cellAt(index);
@@ -57,7 +61,7 @@ export function BoardCell({
   if (row % 3 === 2 && row !== 8) classes.push("board-cell-bottom");
   if (highlight.peer && !highlight.selected) classes.push("board-cell-peer");
   if (highlight.sameDigit && !highlight.selected) classes.push("board-cell-same");
-  if (highlight.conflict) classes.push("board-cell-conflict");
+  if (highlight.conflict && markConflicts) classes.push("board-cell-conflict");
   if (highlight.mistake) classes.push("board-cell-mistake");
   if (highlight.selected) classes.push("board-cell-selected");
   if (cell.given) classes.push("board-cell-given");

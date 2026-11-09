@@ -6,17 +6,14 @@ import { loadFreePlayPool } from "@/data/pools";
 import type { PuzzleRecord } from "@/data/puzzle";
 import type { Difficulty } from "@/engine";
 import {
-  DEFAULT_SETTINGS,
   freePlayContext,
   readProgress,
-  settingsOf,
   snapshotAt,
   solvedIds,
   updateProgress,
   withLastDifficulty,
   withPoolRecycled,
   withoutSnapshot,
-  type Settings,
   type Snapshot,
 } from "@/store/progress";
 import { pickPuzzle } from "@/store/selection";
@@ -65,7 +62,6 @@ export function FreePlay({ difficulty }: { difficulty: Difficulty }) {
   const [pool, setPool] = useState<readonly PuzzleRecord[] | null>(null);
   const [record, setRecord] = useState<PuzzleRecord | null>(null);
   const [resumed, setResumed] = useState<Snapshot | null>(null);
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [missing, setMissing] = useState(false);
   /** Counts servings, so a next puzzle remounts the session even when the pick
    *  lands on the record already on screen. */
@@ -84,7 +80,6 @@ export function FreePlay({ difficulty }: { difficulty: Difficulty }) {
         if (served !== null) {
           updateProgress((progress) => withLastDifficulty(progress, difficulty));
         }
-        setSettings(settingsOf(readProgress()));
         setPool(loaded);
         setRecord(served);
         setResumed(unfinished?.snapshot ?? null);
@@ -127,7 +122,6 @@ export function FreePlay({ difficulty }: { difficulty: Difficulty }) {
       difficulty={difficulty}
       context={freePlayContext(difficulty)}
       resumed={resumed}
-      markMistakes={settings.mistakeFeedback}
       onNext={onNext}
     />
   );

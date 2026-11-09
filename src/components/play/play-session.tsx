@@ -8,6 +8,7 @@ import type { Difficulty } from "@/engine";
 import { entriesString, savedGrid } from "@/store/board-state";
 import { useBoardStore } from "@/store/board-store";
 import { createDebouncedWriter, type DebouncedWriter } from "@/store/persist";
+import { useSettings } from "@/store/use-settings";
 import {
   updateProgress,
   withSnapshot,
@@ -30,7 +31,6 @@ export function PlaySession({
   difficulty,
   context,
   resumed,
-  markMistakes,
   onNext,
 }: {
   record: PuzzleRecord;
@@ -39,9 +39,9 @@ export function PlaySession({
   context: string;
   /** The unfinished grid this session picks back up, if there is one. */
   resumed: Snapshot | null;
-  markMistakes: boolean;
   onNext: () => void;
 }) {
+  const { timer } = useSettings();
   const solved = useBoardStore(
     (state) => entriesString(state) === record.solution,
   );
@@ -118,11 +118,10 @@ export function PlaySession({
       givens={record.givens}
       solution={record.solution}
       saved={saved}
-      markMistakes={markMistakes}
       panelHeader={
         <div className="panel-meta">
           <p>{difficultyLabel(difficulty)}</p>
-          <p className="panel-timer">{formatElapsed(seconds)}</p>
+          {timer ? <p className="panel-timer">{formatElapsed(seconds)}</p> : null}
         </div>
       }
       panelFooter={

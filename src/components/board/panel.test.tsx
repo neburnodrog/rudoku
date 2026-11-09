@@ -8,14 +8,12 @@ function renderPanel(overrides: Partial<Parameters<typeof Panel>[0]> = {}) {
   const props = {
     remaining: (digit: Digit) => (digit === 5 ? 0 : 4),
     annotating: false,
-    autoCandidates: false,
     canUndo: false,
     canRedo: false,
     status: "",
     onDigit: vi.fn(),
     onErase: vi.fn(),
     onToggleAnnotating: vi.fn(),
-    onToggleAutoCandidates: vi.fn(),
     onUndo: vi.fn(),
     onRedo: vi.fn(),
     onCheck: vi.fn(),
@@ -53,6 +51,12 @@ describe("panel", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  it("carries no preference control: auto-candidates lives in settings", () => {
+    renderPanel();
+
+    expect(screen.queryByText(/Auto-candidates/)).not.toBeInTheDocument();
   });
 
   it("passes Shift through as an inversion on a digit click", async () => {

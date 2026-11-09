@@ -1,8 +1,35 @@
-import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import type { CellState } from "@/store/board-state";
-import { cellLabel } from "./board-cell";
+import { BoardCell, cellLabel, type CellHighlight } from "./board-cell";
 
 const empty: CellState = { given: false, entry: null, annotations: [] };
+
+const unmarked: CellHighlight = {
+  selected: false,
+  focusable: false,
+  peer: false,
+  sameDigit: false,
+  conflict: false,
+  mistake: false,
+};
+
+function renderCell(
+  highlight: Partial<CellHighlight>,
+  display: { colorblind?: boolean; markConflicts?: boolean } = {},
+) {
+  render(
+    <BoardCell
+      index={0}
+      cell={{ ...empty, entry: 3 }}
+      highlight={{ ...unmarked, ...highlight }}
+      colorblind={display.colorblind ?? false}
+      markConflicts={display.markConflicts ?? true}
+      onSelect={vi.fn()}
+    />,
+  );
+  return screen.getByRole("gridcell");
+}
 
 describe("a cell's accessible name", () => {
   it("carries row, column, value, and entry status", () => {
@@ -32,5 +59,28 @@ describe("a cell's accessible name", () => {
 
     expect(cellLabel(0, cell, false, true)).toContain("wrong");
     expect(cellLabel(0, cell, false, false)).not.toContain("wrong");
+  });
+});
+
+describe("what a cell draws", () => {
+  it("reds a conflict while conflict marking is on", () => {
+    expect(renderCell({ conflict: true })).toHaveClass("board-cell-conflict");
+  });
+
+  it("leaves a conflict unreddened while the marking is off, and still names it", () => {
+    const cell = renderCell({ conflict: true }, { markConflicts: false });
+
+    expect(cell).not.toHaveClass("board-cell-conflict");
+    expect(cell).toHaveAttribute("aria-label", expect.stringContaining("conflict"));
+  });
+
+  it("carries no marks with colorblind mode off", () => {
+    expect(renderCell({ sameDigit: true })).not.toHaveClass("board-cell-marked");
+  });
+
+  it("carries the marks with colorblind mode on", () => {
+    expect(renderCell({ sameDigit: true }, { colorblind: true })).toHaveClass(
+      "board-cell-marked",
+    );
   });
 });

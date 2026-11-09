@@ -49,8 +49,15 @@ html {
   padding: 2.5rem 1rem;
 }
 
-.board-page-title {
+.board-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   margin-bottom: 1.5rem;
+}
+
+.board-page-title {
   font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -333,4 +340,136 @@ html {
 .completion-stats dd {
   text-align: right;
   font-weight: 600;
+}
+
+.icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  cursor: pointer;
+}
+
+/* Dialogs: settings and the shortcut sheet. */
+
+.modal {
+  margin: auto;
+  width: min(92vw, 30rem);
+  max-height: 85dvh;
+  overflow-y: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.modal::backdrop {
+  background: rgb(32 35 43 / 0.45);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.modal-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+.modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+}
+
+.modal-link {
+  min-height: 44px;
+  align-self: start;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.modal-note {
+  margin-top: 1rem;
+  font-size: 0.78125rem;
+  color: var(--color-ink-soft);
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.5rem 0;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.setting input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.setting small {
+  display: block;
+  font-size: 0.78125rem;
+  color: var(--color-ink-soft);
+}
+
+.shortcuts {
+  width: 100%;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.shortcuts th,
+.shortcuts td {
+  padding: 0.3125rem 0;
+  vertical-align: baseline;
+}
+
+.shortcuts th {
+  width: 45%;
+  padding-right: 0.75rem;
+  font-weight: 500;
+}
+
+.shortcuts kbd {
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.shortcuts td {
+  color: var(--color-ink-soft);
 }

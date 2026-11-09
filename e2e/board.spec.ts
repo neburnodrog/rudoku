@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   PUZZLE,
   cellName,
+  focusGrid,
   moveTo,
   peerIndexes,
   serveOnlyFirstPuzzle,
@@ -14,18 +15,16 @@ const CONFLICTING = peerIndexes(EMPTY)
   .map((index) => PUZZLE.givens[index])
   .find((digit) => digit !== undefined && digit !== ".") as string;
 
-/** Tabs into the grid. Exactly one cell carries tabindex 0, so one Tab from the
- *  document start lands on it. */
-async function focusGrid(page: Page) {
+async function openFocusedBoard(page: Page) {
   await serveOnlyFirstPuzzle(page);
   await page.goto("/play/easy");
   await page.locator('[role="grid"]').waitFor();
-  await page.keyboard.press("Tab");
+  await focusGrid(page);
   await expect(page.locator('[role="gridcell"][tabindex="0"]')).toBeFocused();
 }
 
 test("a player solves the puzzle with the keyboard alone", async ({ page }) => {
-  await focusGrid(page);
+  await openFocusedBoard(page);
 
   for (let row = 0; row < 9; row += 1) {
     await page.keyboard.press("Home");
@@ -43,7 +42,7 @@ test("a player solves the puzzle with the keyboard alone", async ({ page }) => {
 });
 
 test("the roving tabindex follows the arrow keys", async ({ page }) => {
-  await focusGrid(page);
+  await openFocusedBoard(page);
 
   await expect(page.locator('[role="gridcell"][tabindex="0"]')).toHaveAttribute(
     "aria-label",
@@ -65,7 +64,7 @@ test("the roving tabindex follows the arrow keys", async ({ page }) => {
 });
 
 test("the arrow keys stop at an edge instead of wrapping", async ({ page }) => {
-  await focusGrid(page);
+  await openFocusedBoard(page);
 
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowUp");
@@ -76,8 +75,26 @@ test("the arrow keys stop at an edge instead of wrapping", async ({ page }) => {
   );
 });
 
+test("Ctrl with Home and End jumps to the corners of the grid", async ({
+  page,
+}) => {
+  await openFocusedBoard(page);
+
+  await page.keyboard.press("Control+End");
+  await expect(page.locator('[role="gridcell"][tabindex="0"]')).toHaveAttribute(
+    "aria-label",
+    /^Row 9, column 9,/,
+  );
+
+  await page.keyboard.press("Control+Home");
+  await expect(page.locator('[role="gridcell"][tabindex="0"]')).toHaveAttribute(
+    "aria-label",
+    /^Row 1, column 1,/,
+  );
+});
+
 test("the live region announces a placement and a conflict", async ({ page }) => {
-  await focusGrid(page);
+  await openFocusedBoard(page);
   const status = page.getByRole("status");
   await expect(status).toHaveAttribute("aria-live", "polite");
   const name = cellName(EMPTY).replace("Row ", "R").replace(", column ", "C");
@@ -98,7 +115,7 @@ test("the live region announces a placement and a conflict", async ({ page }) =>
  *  never does. The event is dispatched by hand so the shifted character the
  *  browser actually sends is what gets tested. */
 test("Shift and a digit writes one annotation", async ({ page }) => {
-  await focusGrid(page);
+  await openFocusedBoard(page);
   await moveTo(page, EMPTY);
   const name = cellName(EMPTY).replace("Row ", "R").replace(", column ", "C");
 
@@ -120,7 +137,7 @@ test("Shift and a digit writes one annotation", async ({ page }) => {
 });
 
 test("Tab leaves the board instead of being captured by it", async ({ page }) => {
-  await focusGrid(page);
+  await openFocusedBoard(page);
 
   await page.keyboard.press("Tab");
 
