@@ -68,7 +68,10 @@ describe("hidden single", () => {
   });
 
   it("is not reported when every digit still fits in two or more cells", () => {
-    expect(findNextMove(parseBoard(BOARDS.tierOneStuck))).toBeNull();
+    const detection = findNextMove(parseBoard(BOARDS.tierOneStuck));
+
+    expect(detection?.technique).not.toBe("hidden-single");
+    expect(detection?.tier).toBe(2);
   });
 });
 
@@ -82,6 +85,6 @@ describe("the ladder", () => {
   });
 
   it("reports nothing rather than guessing when no technique applies", () => {
-    expect(findNextMove(parseBoard(BOARDS.tierOneStuck))).toBeNull();
+    expect(findNextMove(parseBoard(BOARDS.tierTwoStuck))).toBeNull();
   });
 });

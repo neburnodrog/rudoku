@@ -5,7 +5,10 @@ import {
   type Board,
 } from "./board";
 import { fullHouse } from "./detectors/full-house";
+import { hiddenPair, hiddenTriple } from "./detectors/hidden-subset";
 import { hiddenSingle } from "./detectors/hidden-single";
+import { claiming, pointing } from "./detectors/intersections";
+import { nakedPair, nakedTriple } from "./detectors/naked-subset";
 import { nakedSingle } from "./detectors/naked-single";
 import type { Detector } from "./detectors/detector";
 import { techniqueMeta, techniqueRank } from "./techniques";
@@ -13,7 +16,17 @@ import type { Detection, Difficulty, TechniqueId } from "./types";
 
 /** Tier order. The ladder returns the first detection, so the cheapest
  *  technique that explains the board is always the one a player is shown. */
-const LADDER: readonly Detector[] = [fullHouse, nakedSingle, hiddenSingle];
+const LADDER: readonly Detector[] = [
+  fullHouse,
+  nakedSingle,
+  hiddenSingle,
+  pointing,
+  claiming,
+  nakedPair,
+  hiddenPair,
+  nakedTriple,
+  hiddenTriple,
+];
 
 export function findNextMove(
   board: Board,
